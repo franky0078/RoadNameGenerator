@@ -138,6 +138,7 @@ namespace RoadNameGenerator.Systems
             NamingStyle.Norwegian => new NorwegianRoadNameGenerator(),
             NamingStyle.Danish => new DanishRoadNameGenerator(),
             NamingStyle.Mexican => new MexicanRoadNameGenerator(),
+            NamingStyle.Japanese => new JapaneseRoadNameGenerator(),
             _ => new AmericanRoadNameGenerator()
         };
     }

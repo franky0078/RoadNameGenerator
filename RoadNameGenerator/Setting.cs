@@ -73,7 +73,7 @@ namespace RoadNameGenerator
                 NamingStyle.British, NamingStyle.Canadian,
                 NamingStyle.Danish, NamingStyle.Dutch,
                 NamingStyle.French, NamingStyle.German,
-                NamingStyle.Italian, NamingStyle.Mexican,
+                NamingStyle.Italian, NamingStyle.Japanese, NamingStyle.Mexican,
                 NamingStyle.Norwegian, NamingStyle.Polish,
                 NamingStyle.PortugueseBrazil, NamingStyle.PortuguesePortugal,
                 NamingStyle.Spanish,

@@ -49,6 +49,7 @@ namespace RoadNameGenerator.Systems
         private readonly NorwegianRoadNameGenerator m_NorwegianNameGenerator = new();
         private readonly DanishRoadNameGenerator m_DanishNameGenerator = new();
         private readonly MexicanRoadNameGenerator m_MexicanNameGenerator = new();
+        private readonly JapaneseRoadNameGenerator m_JapaneseNameGenerator = new();
 
         private PrefabSystem m_PrefabSystem;
         private readonly HashSet<Entity> m_KnownRoads = new();
@@ -706,6 +707,9 @@ namespace RoadNameGenerator.Systems
                 NamingStyle.Mexican =>
                     m_MexicanNameGenerator,
 
+                NamingStyle.Japanese =>
+                    m_JapaneseNameGenerator,
+
                 _ =>
                     m_AmericanNameGenerator
             };
@@ -739,6 +743,7 @@ namespace RoadNameGenerator.Systems
             m_NorwegianNameGenerator.RegisterExistingName(name);
             m_DanishNameGenerator.RegisterExistingName(name);
             m_MexicanNameGenerator.RegisterExistingName(name);
+            m_JapaneseNameGenerator.RegisterExistingName(name);
         }
 
         private void CheckForNewRoads()

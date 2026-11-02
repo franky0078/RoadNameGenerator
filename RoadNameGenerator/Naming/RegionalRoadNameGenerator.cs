@@ -26,7 +26,8 @@ namespace RoadNameGenerator.Naming
             string[] namedHighways,
             string[] routePrefixes,
             string[] fallbackPrefixes,
-            string[] routeNames = null)
+            string[] routeNames = null,
+            string[][] legacyNames = null)
         {
             m_Names = names;
             m_NamedHighways = namedHighways;
@@ -39,6 +40,9 @@ namespace RoadNameGenerator.Naming
             {
                 m_NameSets[category] = new HashSet<string>(
                     names[category], StringComparer.OrdinalIgnoreCase);
+                // Retired names remain recognizable in older saves without being generated again.
+                if (legacyNames != null && category < legacyNames.Length && legacyNames[category] != null)
+                    m_NameSets[category].UnionWith(legacyNames[category]);
             }
 
             m_HighwaySet = new HashSet<string>(

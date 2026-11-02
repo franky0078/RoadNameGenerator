@@ -7,7 +7,7 @@
 	<DisplayName Value="Road Name Generator" />
 
 	<!-- Kurze Beschreibung -->
-	<ShortDescription Value="Automatically generates American, British, German, Italian, French, Swedish, Spanish, Australian, Canadian, Polish, Dutch, Swiss, Norwegian, Danish, Portuguese, Brazilian, Mexican road names." />
+	<ShortDescription Value="Automatically generates American, British, German, Italian, French, Swedish, Spanish, Australian, Canadian, Polish, Dutch, Swiss, Norwegian, Danish, Portuguese, Brazilian, Mexican, Japanese road names." />
 
 	<!-- Ausführliche Beschreibung -->
 	<LongDescription>
@@ -33,6 +33,7 @@
 		- Norwegian road names
 		- Danish road names
 		- Mexican road names
+		- Japanese road names
 
 
 		**Features**
@@ -90,7 +91,7 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-roadname-generator.1940848/" />
 
 	<!-- Versionsnummer der Mod -->
-	<ModVersion Value="2.4.1" />
+	<ModVersion Value="2.5.0" />
 
 	<!-- Empfohlene Spielversion -->
 	<GameVersion Value="1.6.*" />
@@ -105,7 +106,7 @@
 	<ChangeLog>
 		**Latest changes:**
 
-		- added a “number ramps” option to the mod options and in-game setting
+		- added japanese road names
 	</ChangeLog>
 
 	<ExternalLink Type="github" Url="https://github.com/franky0078/RoadNameGenerator" />

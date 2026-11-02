@@ -355,6 +355,12 @@ namespace RoadNameGenerator.Systems
         {
             return style switch
             {
+                NamingStyle.Japanese => direction switch
+                {
+                    RampDirection.Exit => "出口",
+                    RampDirection.Entrance => "入口",
+                    _ => "ランプ"
+                },
                 NamingStyle.German or NamingStyle.Swiss => direction switch
                 {
                     RampDirection.Exit => "Abfahrt",

@@ -7,7 +7,7 @@
 	<DisplayName Value="Road Name Generator" />
 
 	<!-- Kurze Beschreibung -->
-	<ShortDescription Value="Automatically generates American, British, German, Italian, French, Swedish, Spanish, Australian, Canadian, Polish, Dutch, Swiss, Norwegian, Danish, Portuguese, Brazilian, Mexican, Japanese road names." />
+	<ShortDescription Value="Automatically generates street names for various countries." />
 
 	<!-- Ausführliche Beschreibung -->
 	<LongDescription>
@@ -48,10 +48,9 @@
 		- Customize any naming style by excluding unwanted road names.
 		- Quick style selection: Switch between all 19 naming styles and your custom list directly ingame
 		- Lightweight and runs automatically in the background
-		- Language support for English, German, French, Italian, Spanish and Polish
-		- Optional logging for troubleshooting
+		- Support for all ingame languages
 
-		The naming style and other options can be configured in the game settings.
+		The naming style and other options can be configured in the game settings and in-game panel.
 
 
 		**Important notice**
@@ -65,9 +64,11 @@
 
 		**Transparency note**
 
-		The street name database and streetname variations were created with AI assistance (ChatGPT).
+		The street name database, name variations, and translations were created with AI assistance (ChatGPT). AI was also used to assist with parts of the mod’s code.
 
-		All other code in this mod was written by me.
+		Translations may contain inaccuracies or unnatural wording. If you notice any issues, please let me know so I can improve them.
+
+		The mod is developed and maintained by me.
 	</LongDescription>
 
 	<!-- Vorschaubild -->
@@ -91,7 +92,7 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-roadname-generator.1940848/" />
 
 	<!-- Versionsnummer der Mod -->
-	<ModVersion Value="2.5.0" />
+	<ModVersion Value="2.5.5" />
 
 	<!-- Empfohlene Spielversion -->
 	<GameVersion Value="1.6.*" />
@@ -106,7 +107,7 @@
 	<ChangeLog>
 		**Latest changes:**
 
-		- added japanese road names
+		- expanded interface support to all 12 ingame languages.
 	</ChangeLog>
 
 	<ExternalLink Type="github" Url="https://github.com/franky0078/RoadNameGenerator" />

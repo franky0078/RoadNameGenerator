@@ -14,12 +14,13 @@ Road Name Generator automatically assigns road names based on the selected namin
 - Canadian road names
 - Polish road names
 - Portuguese road names
-- Brazilian road names 
+- Brazilian road names
 - Dutch road names
 - Swiss road names (german, french, italian, romansh)
 - Norwegian road names
 - Danish road names
 - Mexican road names
+- Japanese road names
 
 
 ## Features
@@ -28,13 +29,16 @@ Road Name Generator automatically assigns road names based on the selected namin
 - Can rename existing roads
 - Several naming styles and road categories
 - Avoids duplicate road names
-- Optional logging for troubleshooting
+- Supports single-lane and two-lane highway ramps.
+- Custom road names: Create your own name list
+- Flexible name sources: Use a predefined naming style, your custom list, or a mix of both
+- Customize any naming style by excluding unwanted road names.
+- Quick style selection: Switch between all 19 naming styles and your custom list directly ingame
 - Lightweight and runs automatically in the background
-- Language support for English, German, French, Italian, Spanish and Polish
+- Support for all ingame languages
 
-The naming style and other options can be configured in the game settings.
 
-The in-game panel also offers a gear button for its settings window. To rename or check existing roads, click the action button once, then click it again to confirm within five seconds. Escape, closing the panel or changing the naming options cancels the pending confirmation.
+The naming style and other options can be configured in the game settings and in-game panel.
 
 
 ## Important notice
@@ -48,9 +52,11 @@ Road Builder roads are detected and classified very reliably in most cases, base
 
 ## Transparency note
 
-The street name database and streetname variations were created with AI assistance (ChatGPT).
+The street name database, name variations, and translations were created with AI assistance (ChatGPT). AI was also used to assist with parts of the mod’s code.
 
-All other code in this mod was written by me.
+Translations may contain inaccuracies or unnatural wording. If you notice any issues, please let me know so I can improve them.
+
+The mod is developed and maintained by me.
 
 
 ## License

@@ -80,6 +80,36 @@ namespace RoadNameGenerator
                 new LocaleIT(Settings)
             );
 
+            GameManager.instance.localizationManager.AddSource(
+                "ja-JP",
+                new LocaleJA(Settings)
+            );
+
+            GameManager.instance.localizationManager.AddSource(
+                "ko-KR",
+                new LocaleKO(Settings)
+            );
+
+            GameManager.instance.localizationManager.AddSource(
+                "ru-RU",
+                new LocaleRU(Settings)
+            );
+
+            GameManager.instance.localizationManager.AddSource(
+                "pt-BR",
+                new LocalePTBR(Settings)
+            );
+
+            GameManager.instance.localizationManager.AddSource(
+                "zh-HANS",
+                new LocaleZHHANS(Settings)
+            );
+
+            GameManager.instance.localizationManager.AddSource(
+                "zh-HANT",
+                new LocaleZHHANT(Settings)
+            );
+
             AssetDatabase.global.LoadSettings(
                 "RoadNameGenerator",
                 Settings,

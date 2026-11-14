@@ -29,6 +29,8 @@ namespace RoadNameGenerator.Naming
         SwissRomansh,
         PortuguesePortugal = 18,
         PortugueseBrazil = 19,
-        Japanese = 20
+        Japanese = 20,
+        Greek = 21,
+        Russian = 22
     }
 }

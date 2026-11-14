@@ -3,24 +3,13 @@ Road Name Generator automatically assigns road names based on the selected namin
 
 ## Supported naming styles
 
-- American road names
-- British road names
-- German road names
-- Italian road names
-- French road names
-- Swedish road names
-- Spanish road names
-- Australian road names
-- Canadian road names
-- Polish road names
-- Portuguese road names
-- Brazilian road names
-- Dutch road names
-- Swiss road names (german, french, italian, romansh)
-- Norwegian road names
-- Danish road names
-- Mexican road names
-- Japanese road names
+- American · British · German
+- Italian · French · Swedish
+- Spanish · Australian · Canadian
+- Polish · Portuguese · Brazilian
+- Dutch · Norwegian · Danish
+- Mexican · Japanese · Swiss (German, French, Italian and Romansh)
+- Russian · Greek
 
 
 ## Features

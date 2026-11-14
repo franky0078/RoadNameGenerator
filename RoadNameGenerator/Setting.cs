@@ -72,11 +72,11 @@ namespace RoadNameGenerator
                 NamingStyle.American, NamingStyle.Australian,
                 NamingStyle.British, NamingStyle.Canadian,
                 NamingStyle.Danish, NamingStyle.Dutch,
-                NamingStyle.French, NamingStyle.German,
+                NamingStyle.French, NamingStyle.German, NamingStyle.Greek,
                 NamingStyle.Italian, NamingStyle.Japanese, NamingStyle.Mexican,
                 NamingStyle.Norwegian, NamingStyle.Polish,
                 NamingStyle.PortugueseBrazil, NamingStyle.PortuguesePortugal,
-                NamingStyle.Spanish,
+                NamingStyle.Russian, NamingStyle.Spanish,
                 NamingStyle.Swedish, NamingStyle.Swiss,
                 NamingStyle.SwissFrench, NamingStyle.SwissItalian,
                 NamingStyle.SwissRomansh

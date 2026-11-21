@@ -45,7 +45,7 @@ namespace RoadNameGenerator.Systems
             return names;
         }
 
-        public List<string> GetSuggestions(Entity road)
+        public List<string> GetSuggestions(Entity road, NamingStyle style, CustomNameMode customMode)
         {
             var suggestions = new List<string>();
             if (road == Entity.Null || ResolveRoad(road) != road)
@@ -54,9 +54,9 @@ namespace RoadNameGenerator.Systems
             HashSet<string> usedNames = GetCurrentRoadNames();
 
             if (IsHighwayRampCandidate(road) &&
-                TryGetRampParent(road, out string motorway, out _, out _))
+                TryGetRampParent(road, out string motorway, out _, out _, out Entity highway))
             {
-                NamingStyle rampStyle = Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American;
+                NamingStyle rampStyle = GetRampNamingStyle(highway, motorway);
                 string label = GetRampLabel(rampStyle, RampDirection.Unknown);
                 if (!(Mod.Settings?.NumberRamps ?? true))
                 {
@@ -77,12 +77,10 @@ namespace RoadNameGenerator.Systems
             }
 
             // fallback when every numbered ramp suggestion is blocked.
-            IRoadNameGenerator generator = CreatePreviewGenerator(
-                Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American);
+            IRoadNameGenerator generator = CreatePreviewGenerator(style);
             foreach (string name in usedNames)
                 generator.RegisterExistingName(name);
-            generator = new CustomRoadNameGenerator(generator,
-                Mod.Settings?.CustomNames ?? CustomNameMode.Disabled,
+            generator = new CustomRoadNameGenerator(generator, customMode,
                 CustomRoadNameList.Names, usedNames);
 
             RoadCategory category = DetectRoadCategory(road);

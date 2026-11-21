@@ -1,6 +1,6 @@
 using System;
 using System.Text;
-using Game.UI;
+using RoadNameGenerator.Naming;
 using Unity.Collections;
 using Unity.Entities;
 
@@ -8,7 +8,7 @@ namespace RoadNameGenerator.Systems
 {
     public partial class RoadNamingSystem
     {
-        private void RememberAutomaticallyAssignedName(Entity road, string name)
+        private void RememberAutomaticallyAssignedName(Entity road, string name, NamingStyle? style = null)
         {
 
             if (string.IsNullOrEmpty(name) || Encoding.UTF8.GetByteCount(name) > 509)
@@ -19,7 +19,8 @@ namespace RoadNameGenerator.Systems
 
             var data = new AutomaticallyAssignedRoadName
             {
-                Name = new FixedString512Bytes(name)
+                Name = new FixedString512Bytes(name),
+                Style = style.HasValue ? (int)style.Value : -1
             };
             if (EntityManager.HasComponent<AutomaticallyAssignedRoadName>(road))
                 EntityManager.SetComponentData(road, data);

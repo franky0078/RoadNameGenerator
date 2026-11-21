@@ -171,6 +171,9 @@ namespace RoadNameGenerator
         [SettingsUISection(kMainSection, kAutomaticNamingGroup)]
         public bool NumberRamps { get; set; }
 
+        [SettingsUIHidden]
+        public bool UseNormalUiSize { get; set; }
+
         public override void SetDefaults()
         {
             SelectedNamingStyle =
@@ -189,6 +192,7 @@ namespace RoadNameGenerator
             UseNameExclusions = true;
             ShowRoadSuggestionsButton = true;
             EnableDetailedLogging = false;
+            UseNormalUiSize = false;
         }
     }
 }

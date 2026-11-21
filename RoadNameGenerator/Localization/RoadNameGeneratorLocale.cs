@@ -795,6 +795,45 @@ namespace RoadNameGenerator.Localization
                 _ => "Use exclusion list"
             };
 
+
+            string[] districtKeys = { "GeneralNamingStyle", "DistrictNamingStyle", "Districts", "District", "UseGeneralStyle", "NoDistricts", "SelectRoadOrDistrict" };
+            string[] districtText = language switch
+            {
+                "de" => new[] { "Allgemeiner Namensstil", "Bezirksnamensstil", "Bezirke", "Bezirk", "Allgemeiner Stil", "Keine Bezirke vorhanden.", "Wähle eine Straße oder einen Bezirk aus." },
+                "fr" => new[] { "Style de noms général", "Style de noms du quartier", "Quartiers", "Quartier", "Utiliser le style général", "Aucun quartier.", "Sélectionnez une route ou un quartier." },
+                "es" => new[] { "Estilo de nombres general", "Estilo de nombres del distrito", "Distritos", "Distrito", "Usar el estilo general", "No hay distritos.", "Selecciona una vía o un distrito." },
+                "it" => new[] { "Stile dei nomi generale", "Stile dei nomi del distretto", "Distretti", "Distretto", "Usa lo stile generale", "Nessun distretto.", "Seleziona una strada o un distretto." },
+                "pl" => new[] { "Ogólny styl nazw", "Styl nazw dzielnicy", "Dzielnice", "Dzielnica", "Użyj stylu ogólnego", "Brak dzielnic.", "Wybierz drogę lub dzielnicę." },
+                "ja" => new[] { "共通の命名スタイル", "地区の命名スタイル", "地区一覧", "地区", "共通スタイルを使用", "地区がありません。", "道路または地区を選択してください。" },
+                "ko" => new[] { "일반 이름 스타일", "구역 이름 스타일", "구역 목록", "구역", "일반 스타일 사용", "구역이 없습니다.", "도로 또는 구역을 선택하세요." },
+                "ru" => new[] { "Общий стиль названий", "Стиль названий района", "Районы", "Район", "Использовать общий стиль", "Районов нет.", "Выберите дорогу или район." },
+                "pt-BR" => new[] { "Estilo geral de nomes", "Estilo de nomes do distrito", "Distritos", "Distrito", "Usar estilo geral", "Nenhum distrito.", "Selecione uma via ou um distrito." },
+                "zh-HANS" => new[] { "全市命名风格", "区域命名风格", "区域列表", "区域", "使用全市风格", "没有区域。", "请选择道路或区域。" },
+                "zh-HANT" => new[] { "全市命名風格", "區域命名風格", "區域清單", "區域", "使用全市風格", "沒有區域。", "請選擇道路或區域。" },
+                _ => new[] { "General naming style", "District naming style", "Districts", "District", "Use general style", "No districts.", "Select a road or a district." }
+            };
+            for (int i = 0; i < districtKeys.Length; i++)
+                entries["RoadNameGenerator.UI." + districtKeys[i]] = districtText[i];
+
+            string[] actionKeys = { "OnlyDistrict", "SelectDistrict", "RenameShort", "CheckShort", "RenameAllDistricts", "CheckAllDistricts", "ConfirmShort", "UiSize", "UiNormal", "UiCompact" };
+            string[] actionText = language switch
+            {
+                "de" => new[] { "Nur Bezirk", "Wähle einen Bezirk aus", "Umbenennen", "Prüfen", "Straßen aller Bezirke umbenennen", "Straßen aller Bezirke prüfen", "Bestätigen", "UI-Größe", "Normal", "Kompakt" },
+                "fr" => new[] { "Quartier seul", "Sélectionnez un quartier", "Renommer", "Vérifier", "Renommer tous les quartiers", "Vérifier tous les quartiers", "Confirmer", "Taille de l’interface", "Normale", "Compacte" },
+                "es" => new[] { "Solo distrito", "Selecciona un distrito", "Renombrar", "Revisar", "Renombrar todos los distritos", "Revisar todos los distritos", "Confirmar", "Tamaño de interfaz", "Normal", "Compacto" },
+                "it" => new[] { "Solo distretto", "Seleziona un distretto", "Rinomina", "Controlla", "Rinomina in tutti i distretti", "Controlla tutti i distretti", "Conferma", "Dimensione interfaccia", "Normale", "Compatta" },
+                "pl" => new[] { "Tylko dzielnica", "Wybierz dzielnicę", "Zmień nazwy", "Sprawdź", "Zmień nazwy we wszystkich dzielnicach", "Sprawdź wszystkie dzielnice", "Potwierdź", "Rozmiar interfejsu", "Normalny", "Kompaktowy" },
+                "ja" => new[] { "選択した地区のみ", "地区を選択してください", "名前を変更", "確認", "全地区の道路名を変更", "全地区の道路を確認", "実行", "UIサイズ", "標準", "コンパクト" },
+                "ko" => new[] { "선택한 구역만", "구역을 선택하세요", "이름 변경", "검사", "모든 구역의 도로 이름 변경", "모든 구역의 도로 검사", "확인", "UI 크기", "보통", "작게" },
+                "ru" => new[] { "Только район", "Выберите район", "Переименовать", "Проверить", "Переименовать дороги во всех районах", "Проверить все районы", "Подтвердить", "Размер интерфейса", "Обычный", "Компактный" },
+                "pt-BR" => new[] { "Só este distrito", "Selecione um distrito", "Renomear", "Verificar", "Renomear em todos os distritos", "Verificar todos os distritos", "Confirmar", "Tamanho da interface", "Normal", "Compacto" },
+                "zh-HANS" => new[] { "仅此区域", "请选择一个区域", "重命名", "检查", "重命名所有区域的道路", "检查所有区域的道路", "确认", "界面大小", "普通", "紧凑" },
+                "zh-HANT" => new[] { "僅此區域", "請選擇一個區域", "重新命名", "檢查", "重新命名所有區域的道路", "檢查所有區域的道路", "確認", "介面大小", "一般", "緊湊" },
+                _ => new[] { "Only this district", "Select a district", "Rename", "Check", "Rename all districts’ roads", "Check all districts’ roads", "Confirm", "UI size", "Normal", "Compact" }
+            };
+            for (int i = 0; i < actionKeys.Length; i++)
+                entries["RoadNameGenerator.UI." + actionKeys[i]] = actionText[i];
+
             return entries;
         }
     }

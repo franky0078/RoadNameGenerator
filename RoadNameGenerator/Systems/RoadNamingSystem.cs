@@ -601,18 +601,23 @@ namespace RoadNameGenerator.Systems
             m_PrefabSystem =
                 World.GetOrCreateSystemManaged<PrefabSystem>();
 
+            CreateDistrictLookup();
             Mod.LogDetailed("RoadNamingSystem was created.");
         }
 
         protected override void OnUpdate()
         {
-            bool existingRoadScanRequested =
-                Mod.ConsumeExistingRoadScanRequest();
+            bool scanWholeCity = Mod.ConsumeExistingRoadScanRequest();
+            bool scanAllDistricts = m_AllDistrictsRequested;
+            HashSet<Entity> districts = m_RequestedDistricts;
+            bool scanRequested = scanWholeCity || scanAllDistricts || districts != null;
+            m_AllDistrictsRequested = false;
+            m_RequestedDistricts = null;
 
             m_UpdateCounter++;
 
             if (m_UpdateCounter < CHECK_INTERVAL &&
-                !existingRoadScanRequested)
+                !scanRequested)
             {
                 return;
             }
@@ -626,10 +631,11 @@ namespace RoadNameGenerator.Systems
                 ScheduleTrackedRampRefresh();
                 ProcessPendingRampNames();
 
-                if (existingRoadScanRequested)
-                {
-                    ScanExistingRoads();
+                if (scanRequested)
+                    ScanExistingRoads(scanWholeCity, scanAllDistricts, districts);
 
+                if (scanWholeCity)
+                {
                     // Mainline names can change during a manual full scan.
                     // Update mod-owned ramp names afterwards.
                     foreach (Entity ramp in m_TrackedRampNames)
@@ -645,13 +651,14 @@ namespace RoadNameGenerator.Systems
             }
         }
 
-        private IRoadNameGenerator GetSelectedNameGenerator()
+        private IRoadNameGenerator GetNameGenerator(
+            (NamingStyle Style, CustomNameMode CustomMode) source,
+            Dictionary<(NamingStyle Style, CustomNameMode CustomMode), IRoadNameGenerator> generators)
         {
-            NamingStyle selectedStyle =
-                Mod.Settings?.SelectedNamingStyle
-                ?? NamingStyle.American;
+            if (generators.TryGetValue(source, out IRoadNameGenerator cached))
+                return cached;
 
-            IRoadNameGenerator generator = selectedStyle switch
+            IRoadNameGenerator generator = source.Style switch
             {
                 NamingStyle.British =>
                     m_BritishNameGenerator,
@@ -722,9 +729,10 @@ namespace RoadNameGenerator.Systems
                     m_AmericanNameGenerator
             };
 
-            return new CustomRoadNameGenerator(generator,
-                Mod.Settings?.CustomNames ?? CustomNameMode.Disabled,
-                CustomRoadNameList.Names, m_UsedRoadNames);
+            var configured = new CustomRoadNameGenerator(generator,
+                source.CustomMode, CustomRoadNameList.Names, m_UsedRoadNames);
+            generators.Add(source, configured);
+            return configured;
         }
 
         private void RegisterExistingNameInAllGenerators(string name)
@@ -833,15 +841,9 @@ namespace RoadNameGenerator.Systems
                     Mod.Settings?.AutomaticallyRenameNewRoads
                     ?? true;
 
-                IRoadNameGenerator nameGenerator =
-                    GetSelectedNameGenerator();
-
-                NamingStyle selectedStyle =
-                    Mod.Settings?.SelectedNamingStyle
-                    ?? NamingStyle.American;
-
                 int renamedRoadCount = 0;
                 int registeredWithoutRenameCount = 0;
+                var generators = new Dictionary<(NamingStyle, CustomNameMode), IRoadNameGenerator>();
 
                 // Main motorways must receive their names before their ramps.
                 unknownRoads.Sort((a, b) =>
@@ -881,6 +883,7 @@ namespace RoadNameGenerator.Systems
                     RoadCategory category =
                         DetectRoadCategory(aggregateEntity);
 
+                    var source = GetRoadNameSource(aggregateEntity);
                     bool isRamp = IsHighwayRampCandidate(aggregateEntity);
                     string newName;
                     if (isRamp)
@@ -895,7 +898,7 @@ namespace RoadNameGenerator.Systems
                     }
                     else
                     {
-                        newName = nameGenerator.Generate(category);
+                        newName = GetNameGenerator(source, generators).Generate(category);
                     }
 
                     if (string.IsNullOrWhiteSpace(newName))
@@ -909,7 +912,7 @@ namespace RoadNameGenerator.Systems
                         aggregateEntity,
                         newName
                     );
-                    RememberAutomaticallyAssignedName(aggregateEntity, newName);
+                    RememberAutomaticallyAssignedName(aggregateEntity, newName, isRamp ? null : source.Style);
 
                     if (isRamp)
                     {
@@ -929,7 +932,7 @@ namespace RoadNameGenerator.Systems
                         $"Entity {aggregateEntity.Index}, " +
                         $"Prefab: \"{prefabName}\", " +
                         $"Category: {category}, " +
-                        $"Naming style: {selectedStyle}, " +
+                        $"Naming style: {source.Style}, " +
                         $"Previous name: \"{currentName}\", " +
                         $"New name: \"{newName}\""
                     );
@@ -961,18 +964,11 @@ namespace RoadNameGenerator.Systems
             }
         }
 
-        private void ScanExistingRoads()
+        private void ScanExistingRoads(bool wholeCity, bool allDistricts, HashSet<Entity> districts)
         {
             ExistingRoadMode checkMode =
                 Mod.Settings?.ExistingRoadCheckMode
                 ?? ExistingRoadMode.GameGeneratedOnly;
-
-            NamingStyle selectedStyle =
-                Mod.Settings?.SelectedNamingStyle
-                ?? NamingStyle.American;
-
-            IRoadNameGenerator nameGenerator =
-                GetSelectedNameGenerator();
 
             NativeArray<Entity> aggregateEntities =
                 m_AggregateQuery.ToEntityArray(Allocator.Temp);
@@ -983,14 +979,25 @@ namespace RoadNameGenerator.Systems
 
             try
             {
-                var orderedRoads = new List<Entity>();
+                var generators = new Dictionary<(NamingStyle, CustomNameMode), IRoadNameGenerator>();
+                var orderedRoads = new List<(Entity Road, Entity District, bool IsRamp)>();
+                bool needDistrict = !wholeCity || !m_DistrictProfiles.IsEmptyIgnoreFilter;
                 foreach (Entity road in aggregateEntities)
-                    if (IsRoadAggregate(road))
-                        orderedRoads.Add(road);
-                orderedRoads.Sort((a, b) =>
-                    IsHighwayRampCandidate(a).CompareTo(IsHighwayRampCandidate(b)));
+                {
+                    if (!IsRoadAggregate(road))
+                        continue;
 
-                foreach (Entity aggregateEntity in orderedRoads)
+                    Entity district = needDistrict ? FindRoadDistrict(road) : Entity.Null;
+                    if (!wholeCity && (district == Entity.Null ||
+                        (!allDistricts && !districts.Contains(district))))
+                        continue;
+
+                    orderedRoads.Add((road, district, IsHighwayRampCandidate(road)));
+                }
+
+                orderedRoads.Sort((a, b) => a.IsRamp.CompareTo(b.IsRamp));
+
+                foreach (var (aggregateEntity, district, isRamp) in orderedRoads)
                 {
                     checkedRoadCount++;
 
@@ -1005,6 +1012,8 @@ namespace RoadNameGenerator.Systems
                     RoadCategory category =
                         DetectRoadCategory(aggregateEntity);
 
+                    var source = GetDistrictNameSource(district);
+                    IRoadNameGenerator nameGenerator = GetNameGenerator(source, generators);
                     if (!ShouldRenameExistingRoad(
                             aggregateEntity,
                             currentName,
@@ -1016,7 +1025,6 @@ namespace RoadNameGenerator.Systems
                         continue;
                     }
 
-                    bool isRamp = IsHighwayRampCandidate(aggregateEntity);
                     string newName;
                     if (isRamp)
                     {
@@ -1044,7 +1052,7 @@ namespace RoadNameGenerator.Systems
                         aggregateEntity,
                         newName
                     );
-                    RememberAutomaticallyAssignedName(aggregateEntity, newName);
+                    RememberAutomaticallyAssignedName(aggregateEntity, newName, isRamp ? null : source.Style);
 
                     if (isRamp)
                     {
@@ -1064,7 +1072,7 @@ namespace RoadNameGenerator.Systems
                         $"Entity {aggregateEntity.Index}, " +
                         $"Prefab: \"{prefabName}\", " +
                         $"Category: {category}, " +
-                        $"Naming style: {selectedStyle}, " +
+                        $"Naming style: {source.Style}, " +
                         $"Previous name: \"{currentName}\", " +
                         $"New name: \"{newName}\""
                     );
@@ -1081,8 +1089,7 @@ namespace RoadNameGenerator.Systems
                 $"renamed: {renamedRoadCount}, " +
                 $"preserved: {preservedRoadCount}, " +
                 $"Mode: {checkMode}, " +
-                $"Overwrite individually named roads: {Mod.Settings?.OverwriteIndividuallyNamedRoads ?? false}, " +
-                $"Naming style: {selectedStyle}."
+                $"Overwrite individually named roads: {Mod.Settings?.OverwriteIndividuallyNamedRoads ?? false}."
             );
         }
 

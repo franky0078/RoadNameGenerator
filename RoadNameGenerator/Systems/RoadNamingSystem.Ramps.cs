@@ -290,8 +290,9 @@ namespace RoadNameGenerator.Systems
         }
 
         private bool TryGetRampParent(Entity road, out string highwayName,
-            out RampDirection direction, out HashSet<Entity> group)
+            out RampDirection direction, out HashSet<Entity> group, out Entity highway)
         {
+            highway = Entity.Null;
             highwayName = string.Empty;
             direction = RampDirection.Unknown;
             group = new HashSet<Entity>();
@@ -333,6 +334,7 @@ namespace RoadNameGenerator.Systems
                 GetDirectionAtHighway(selected.RampEdge, selected.Junction);
 
             m_AmbiguousRampsLogged.Remove(road);
+            highway = selected.Highway;
             highwayName = selectedName;
             direction = selectedDirection;
 
@@ -582,14 +584,27 @@ namespace RoadNameGenerator.Systems
                 (start + attempted) % m_PendingRampNames.Count;
         }
 
+        private NamingStyle GetRampNamingStyle(Entity highway, string highwayName)
+        {
+            if (EntityManager.HasComponent<AutomaticallyAssignedRoadName>(highway))
+            {
+                var assigned = EntityManager.GetComponentData<AutomaticallyAssignedRoadName>(highway);
+                if (string.Equals(assigned.Name.ToString(), highwayName, StringComparison.Ordinal) &&
+                    Enum.IsDefined(typeof(NamingStyle), assigned.Style))
+                    return (NamingStyle)assigned.Style;
+            }
+
+            return Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American;
+        }
+
         private bool TryCreateRampName(Entity aggregate, out string name)
         {
             name = string.Empty;
             if (!TryGetRampParent(aggregate, out string highwayName,
-                    out RampDirection direction, out HashSet<Entity> group))
+                    out _, out HashSet<Entity> group, out Entity highway))
                 return false;
 
-            NamingStyle style = Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American;
+            NamingStyle style = GetRampNamingStyle(highway, highwayName);
             // Direction selects the origin highway; retain the generic ramp label.
             string label = GetRampLabel(style, RampDirection.Unknown);
 

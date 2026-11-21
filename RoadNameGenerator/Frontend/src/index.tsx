@@ -1,6 +1,7 @@
-import { Component, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, ComponentType, MouseEvent as ReactMouseEvent, ReactNode, RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ModRegistrar } from "cs2/modding";
+import { ModRegistrar, ModuleRegistryExtend } from "cs2/modding";
+import { game, type ActionsSection } from "cs2/bindings";
 import { bindValue, trigger, useValue } from "cs2/api";
 import { useLocalization } from "cs2/l10n";
 import { Panel, Tooltip } from "cs2/ui";
@@ -8,9 +9,16 @@ import styles from "./road-names.module.scss";
 
 const group = "roadNameGenerator";
 const showButton$ = bindValue<boolean>(group, "showButton", true);
+const normalUiSize$ = bindValue<boolean>(group, "normalUiSize", false);
 const open$ = bindValue<boolean>(group, "open", false);
+const hasInfoSelection$ = bindValue<boolean>(group, "hasInfoSelection", false);
 const hasRoad$ = bindValue<boolean>(group, "hasRoad", false);
 const roadName$ = bindValue<string>(group, "roadName", "");
+type DistrictRow = { id: string; name: string; style: number };
+const selectedDistrict$ = bindValue<string>(group, "selectedDistrict", "");
+const selectedDistrictName$ = bindValue<string>(group, "selectedDistrictName", "");
+const selectedDistrictStyle$ = bindValue<number>(group, "selectedDistrictStyle", -1);
+const districts$ = bindValue<DistrictRow[]>(group, "districts", []);
 const token$ = bindValue<string>(group, "token", "");
 const message$ = bindValue<string>(group, "message", "");
 const customCount$ = bindValue<number>(group, "customCount", 0);
@@ -52,25 +60,118 @@ function useText() {
     return (key: string) => translate(`RoadNameGenerator.UI.${key}`) ?? key;
 }
 
+function useGameMenuOpen() {
+    return useValue(game.activeGameScreen$) >= game.GameScreen.pauseMenu;
+}
+
 function Launcher() {
+    const menuOpen = useGameMenuOpen();
     const show = useValue(showButton$);
+    const normalSize = useValue(normalUiSize$);
     const t = useText();
-    if (!show) return null;
+    if (!show || menuOpen) return null;
     return <Tooltip tooltip={t("Toggle")}>
-        <button className={styles.launcher}
+        <button className={normalSize ? `${styles.launcher} ${styles.normal}` : styles.launcher}
             aria-label={t("Toggle")} onClick={() => trigger(group, "toggle")}>
-            <svg viewBox="0 0 32 32" className={styles.icon}>
-                <path d="M15 4h3v25h-3zM3 6h22l5 5-5 5H3z" fill="currentColor" />
-                <path d="M8 10h13v2H8z" fill="#0c1e2c" />
-                <path d="M7 19h18v6H7l-4-3z" fill="currentColor" />
-            </svg>
+            <RoadSignIcon className={styles.icon} />
         </button>
     </Tooltip>;
 }
 
-function NameSourceDropdown({ label, hint, items, selected, onSelect }: {
+type WindowPosition = { left: number; top: number };
+type WindowDrag = WindowPosition & { mouseX: number; mouseY: number };
+let openBesideInfo: ((bounds: DOMRect) => void) | undefined;
+let draggedInfoPosition: WindowPosition | undefined;
+
+function RoadSignIcon({ className }: { className: string }) {
+    return <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <path d="M15 4h3v25h-3zM3 6h22l5 5-5 5H3z" fill="currentColor" />
+        <path d="M8 10h13v2H8z" fill="#0c1e2c" />
+        <path d="M7 19h18v6H7l-4-3z" fill="currentColor" />
+    </svg>;
+}
+
+function getInfoBounds(footer: HTMLElement): DOMRect {
+    const row = footer.getBoundingClientRect();
+    const scale = Math.max(1, row.height / 40);
+    // Find the panel enclosing the full-width action bar, skipping its inner wrappers.
+    for (let parent = footer.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+        const rect = parent.getBoundingClientRect();
+        if (rect.height > row.height + 70 * scale &&
+            rect.width >= row.width - 2 && rect.width <= row.width + 66 * scale &&
+            Math.abs(rect.bottom - row.bottom) < 40 * scale)
+            return rect;
+    }
+    return row;
+}
+
+function SelectedInfoActions({ Actions, ...props }: ActionsSection & { Actions: ComponentType<ActionsSection> }) {
+    const menuOpen = useGameMenuOpen();
+    const show = useValue(showButton$);
+    const canOpen = useValue(hasInfoSelection$);
+    const t = useText();
+    const footer = useRef<HTMLDivElement>(null);
+    if (!show || !canOpen || menuOpen)
+        return <Actions {...props} />;
+
+    return <div ref={footer} className={styles.infoActions}>
+        <div className={styles.nativeActions}><Actions {...props} /></div>
+        <div className={styles.infoActionSlot}>
+            <Tooltip tooltip={t("Title")}>
+                <button type="button" className={styles.infoActionButton} aria-label={t("Title")}
+                    onClick={() => {
+                        if (footer.current)
+                            openBesideInfo?.(getInfoBounds(footer.current));
+                        trigger(group, "openFromInfo");
+                    }}>
+                    <RoadSignIcon className={styles.infoActionIcon} />
+                </button>
+            </Tooltip>
+        </div>
+    </div>;
+}
+
+function clampWindow(position: WindowPosition, bounds: DOMRect): WindowPosition {
+    return {
+        left: Math.max(8, Math.min(window.innerWidth - bounds.width - 8, position.left)),
+        top: Math.max(8, Math.min(window.innerHeight - Math.min(bounds.height, 160) - 8, position.top))
+    };
+}
+
+function usePanelDrag(ref: RefObject<HTMLDivElement>, moveWindow: (position: WindowPosition) => void) {
+    const drag = useRef<WindowDrag | null>(null);
+    useEffect(() => {
+        const move = (event: MouseEvent) => {
+            const start = drag.current;
+            const bounds = ref.current?.getBoundingClientRect();
+            if (!start || !bounds) return;
+            moveWindow(clampWindow({
+                left: start.left + event.clientX - start.mouseX,
+                top: start.top + event.clientY - start.mouseY
+            }, bounds));
+        };
+        const stop = () => { drag.current = null; };
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", stop);
+        return () => {
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseup", stop);
+        };
+    }, [ref, moveWindow]);
+    return (event: ReactMouseEvent) => {
+        if (event.button !== 0) return;
+        const bounds = ref.current?.getBoundingClientRect();
+        if (!bounds) return;
+        drag.current = { mouseX: event.clientX, mouseY: event.clientY, left: bounds.left, top: bounds.top };
+        event.preventDefault();
+        event.stopPropagation();
+    };
+}
+
+function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize, portalHost }: {
     label: string; hint: string; items: { value: number; label: string }[];
-    selected: number; onSelect: (value: number) => void;
+    selected: number; onSelect: (value: number) => void; normalSize: boolean;
+    portalHost: HTMLDivElement | null;
 }) {
     const [open, setOpen] = useState(false);
     const [offset, setOffset] = useState(0);
@@ -103,11 +204,16 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect }: {
     const toggle = () => {
         if (!anchor.current) return;
         const rect = anchor.current.getBoundingClientRect();
-        const scale = rect.width / 210 || 1;
-        const height = 266 * scale;
-        const top = rect.bottom + height + 4 * scale <= window.innerHeight
-            ? rect.bottom + 4 * scale : Math.max(0, rect.top - height - 4 * scale);
-        setPosition({ left: Math.max(0, rect.right - 260 * scale), top });
+        const iconHeight = anchor.current.querySelector("svg")?.getBoundingClientRect().height ?? 0;
+        const scale = iconHeight / (normalSize ? 16 : 13) || 1;
+        const height = (normalSize ? 266 : 216) * scale;
+        const width = Math.min((normalSize ? 260 : 224) * scale, window.innerWidth - 16);
+        const gap = 4 * scale;
+        const below = rect.bottom + gap;
+        const top = below + height <= window.innerHeight - 8
+            ? below : Math.max(8, rect.top - height - gap);
+        const left = Math.max(8, Math.min(window.innerWidth - width - 8, rect.right - width));
+        setPosition({ left, top });
         scrollTo(Math.max(0, items.findIndex(item => item.value === selected) - 3));
         setOpen(!open);
     };
@@ -123,7 +229,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect }: {
                 </svg>
             </button>
         </Tooltip>
-        {open && createPortal(<div className={styles.styleLayer}
+        {open && portalHost && createPortal(<div className={normalSize ? `${styles.styleLayer} ${styles.normal}` : styles.styleLayer}
             onMouseDown={event => { event.stopPropagation(); setOpen(false); dragging.current = false; }}>
             <div className={styles.styleMenu} style={{ left: position.left, top: position.top }}
                 onMouseDown={event => event.stopPropagation()}
@@ -163,7 +269,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect }: {
                         top: `${offset / items.length * 100}%` }} />
                 </div>
             </div>
-        </div>, document.body)}
+        </div>, portalHost)}
     </>;
 }
 
@@ -210,10 +316,18 @@ class SettingsErrorBoundary extends Component<
 }
 
 function RoadNamesPanel() {
+    const menuOpen = useGameMenuOpen();
+    const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null);
     const show = useValue(showButton$);
     const open = useValue(open$);
+    const normalSize = useValue(normalUiSize$);
+    const sizeClass = normalSize ? styles.normal : "";
     const hasRoad = useValue(hasRoad$);
     const roadName = useValue(roadName$);
+    const selectedDistrict = useValue(selectedDistrict$);
+    const selectedDistrictName = useValue(selectedDistrictName$);
+    const selectedDistrictStyle = useValue(selectedDistrictStyle$);
+    const districts = useValue(districts$);
     const token = useValue(token$);
     const message = useValue(message$);
     const count = useValue(customCount$);
@@ -227,8 +341,16 @@ function RoadNamesPanel() {
     const autoNaming = useValue(autoNaming$);
     const existingMode = useValue(existingMode$);
     const overwriteNames = useValue(overwriteNames$);
-    const [settingsOpen, setSettingsOpen] = useState(false);
-    const [confirmScan, setConfirmScan] = useState(false);
+    const [optionsWindow, setOptionsWindow] = useState<"settings" | "districts" | null>(null);
+    const [confirmScan, setConfirmScan] = useState<string | null>(null);
+    const [contextBounds, setContextBounds] = useState<DOMRect | null>(null);
+    const [contextPosition, setContextPosition] = useState<WindowPosition>({ left: 8, top: 8 });
+    const contextRef = useRef<HTMLDivElement>(null);
+    const moveContext = useCallback((position: WindowPosition) => {
+        draggedInfoPosition = position;
+        setContextPosition(position);
+    }, []);
+    const startContextDrag = usePanelDrag(contextRef, moveContext);
     const [settingsPosition, setSettingsPosition] = useState({ left: 8, top: 8 });
     const mainContentRef = useRef<HTMLDivElement>(null);
     const settingsRef = useRef<HTMLDivElement>(null);
@@ -242,20 +364,61 @@ function RoadNamesPanel() {
     const selectedStyle = namingStyles.find(style => style.value === namingStyle) ?? namingStyles[0];
     const sourceName = customMode === 1 ? t("CustomSource") : customMode === 2
         ? t("MixedSource") : styleName(selectedStyle.key);
-    const sourceItems = [{ value: -1, label: t("CustomSource") },
-        ...namingStyles.map(style => ({ value: style.value, label: styleName(style.key) }))];
+    const countryStyles = namingStyles.map(style => ({ value: style.value, label: styleName(style.key) }));
+    const sourceItems = [{ value: -1, label: t("CustomSource") }, ...countryStyles];
+    const districtItems = [{ value: -1, label: t("UseGeneralStyle") },
+        ...countryStyles.filter(item => item.value !== 14 && item.value !== 16 && item.value !== 17)];
+
+    const districtDropdown = (id: string, style: number, districtName: string) => {
+        const label = districtItems.find(item => item.value === style)?.label ?? t("UseGeneralStyle");
+        return <NameSourceDropdown key={id} label={label} normalSize={normalSize} portalHost={portalHost}
+            hint={districtName ? `${districtName} · ${label}` : label}
+            items={districtItems} selected={style}
+            onSelect={value => trigger(group, "setDistrictStyle", id, value)} />;
+    };
     const scanModes = [t("ScanGameOnly"), t("ScanNonMatching"), t("ScanAll")];
+    const renameMode = existingMode === 2;
+    const scanButton = (key: string, label: string, run: () => void, description = label) => {
+        const armed = confirmScan === key;
+        return <Tooltip tooltip={`${description} · ${t("ConfirmScan")} ${scanModes[existingMode] ?? ""}`}>
+            <button type="button" className={`${styles.scanButton} ${armed ? styles.scanArmed : ""}`}
+                aria-label={armed ? `${t("ConfirmShort")} · ${description}` : description}
+                onClick={() => {
+                    if (armed) {
+                        setConfirmScan(null);
+                        run();
+                    } else {
+                        setConfirmScan(key);
+                    }
+                }}>
+                {armed ? t("ConfirmShort") : label}
+            </button>
+        </Tooltip>;
+    };
+    useEffect(() => {
+        openBesideInfo = setContextBounds;
+        return () => { openBesideInfo = undefined; };
+    }, []);
+    useLayoutEffect(() => {
+        const bounds = contextRef.current?.getBoundingClientRect();
+        if (!open || !show || menuOpen || !contextBounds || !bounds) return;
+        const gap = 24 * (bounds.width / (normalSize ? 348 : 304));
+        const right = contextBounds.right + gap;
+        const left = right + bounds.width <= window.innerWidth - 8
+            ? right : contextBounds.left - bounds.width - gap;
+        setContextPosition(clampWindow(draggedInfoPosition ?? { left, top: contextBounds.top }, bounds));
+    }, [open, show, menuOpen, contextBounds, normalSize, portalHost]);
     // Measure the mounted windows in screen pixels so UI scaling and the
     // main panel's current drag position are respected on every opening.
     useLayoutEffect(() => {
-        if (!settingsOpen || !open || !show) return;
+        if (!optionsWindow || !open || !show || menuOpen) return;
         const panel = mainContentRef.current?.closest(`.${styles.panel}`);
         const settings = settingsRef.current;
         if (!panel || !settings) return;
         const main = panel.getBoundingClientRect();
         const width = settings.getBoundingClientRect().width;
         const margin = 8;
-        const gap = 12 * (main.width / 348);
+        const gap = 20 * (main.width / (normalSize ? 348 : 304));
         const right = main.right + gap;
         const left = right + width <= window.innerWidth - margin
             ? right : main.left - gap - width;
@@ -266,18 +429,32 @@ function RoadNamesPanel() {
             top: Math.max(margin, Math.min(window.innerHeight - 160 - margin, main.top))
         });
         settingsDrag.current = null;
-    }, [settingsOpen, open, show]);
+    }, [optionsWindow, open, show, menuOpen, normalSize, contextBounds, contextPosition, portalHost]);
+    useLayoutEffect(() => {
+        if (menuOpen && open)
+            trigger(group, "close");
+
+        if (!open || !show || menuOpen) {
+            setContextBounds(null);
+            setOptionsWindow(null);
+            setConfirmScan(null);
+            settingsDrag.current = null;
+        }
+    }, [open, show, menuOpen]);
     useEffect(() => {
-        if (!open || !show) { setSettingsOpen(false); setConfirmScan(false); }
-    }, [open, show]);
+        if (optionsWindow !== "districts" || !open || !show || menuOpen) return;
+        trigger(group, "setDistrictsOpen", 1);
+        return () => trigger(group, "setDistrictsOpen", 0);
+    }, [optionsWindow, open, show, menuOpen]);
     useEffect(() => {
-        setConfirmScan(false);
-    }, [existingMode, overwriteNames, numberRamps, namingStyle, customMode, exclusionsEnabled, excludedCount, count]);
+        setConfirmScan(null);
+    }, [existingMode, overwriteNames, numberRamps, namingStyle, customMode, exclusionsEnabled,
+        excludedCount, count, selectedDistrict, selectedDistrictStyle, districts, optionsWindow]);
     useEffect(() => {
         if (!confirmScan) return;
-        const timeout = window.setTimeout(() => setConfirmScan(false), 5000);
+        const timeout = window.setTimeout(() => setConfirmScan(null), 5000);
         const cancel = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setConfirmScan(false);
+            if (event.key === "Escape") setConfirmScan(null);
         };
         window.addEventListener("keydown", cancel);
         return () => {
@@ -307,28 +484,29 @@ function RoadNamesPanel() {
             window.removeEventListener("mouseup", stop);
         };
     }, []);
-    if (!show || !open) return null;
+    if (!show || !open || menuOpen) return null;
 
-    return <>
-        <Panel className={styles.panel} draggable initialPosition={{ x: 0.65, y: 0.2 }}
-            theme={{ titleBar: styles.windowHeader, title: styles.windowTitle }}
-            header={t("Title")} onClose={() => {
-                setSettingsOpen(false);
-                setConfirmScan(false);
-                trigger(group, "close");
-            }}>
+    const closePanel = () => {
+        setOptionsWindow(null);
+        setConfirmScan(null);
+        trigger(group, "close");
+    };
+    const panelContent = (
             <div ref={mainContentRef} className={styles.content}>
                 <div className={styles.styleRow}>
-                    <span className={styles.label}>{t("NamingStyle")}</span>
-                    <NameSourceDropdown label={sourceName} hint={t("NamingStyleHint")}
+                    <span className={styles.label}>{t("GeneralNamingStyle")}</span>
+                    <NameSourceDropdown label={sourceName} hint={t("NamingStyleHint")} normalSize={normalSize} portalHost={portalHost}
                         items={sourceItems} selected={customMode === 1 ? -1 : customMode === 0 ? namingStyle : -2}
                         onSelect={value => value === -1 ? trigger(group, "setCustomMode", 1)
                             : trigger(group, "setNamingStyle", value)} />
                     <Tooltip tooltip={t("SettingsTitle")}>
                         <button className={styles.gearButton} type="button"
-                            aria-label={t("SettingsTitle")} aria-expanded={settingsOpen}
-                            onClick={() => { setSettingsOpen(value => !value); setConfirmScan(false); }}>
-                            <svg viewBox="0 0 24 24" width="20rem" height="20rem"
+                            aria-label={t("SettingsTitle")} aria-expanded={optionsWindow !== null}
+                            onClick={() => {
+                                setOptionsWindow(value => value === "settings" ? null : "settings");
+                                setConfirmScan(null);
+                            }}>
+                            <svg viewBox="0 0 24 24" className={styles.gearIcon}
                                 fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M12 3l1.7 2.1 2.6-.4.9 2.5 2.6.8-.5 2.6 1.6 2-1.6 2 .5 2.6-2.6.8-.9 2.5-2.6-.4L12 22l-1.7-2.1-2.6.4-.9-2.5-2.6-.8.5-2.6L3 12l1.7-2-.5-2.6 2.6-.8.9-2.5 2.6.4L12 3z"/>
                                 <circle cx="12" cy="12" r="3.1" />
@@ -336,6 +514,10 @@ function RoadNamesPanel() {
                         </button>
                     </Tooltip>
                 </div>
+                {selectedDistrict && <div className={`${styles.styleRow} ${styles.districtStyleRow}`}>
+                    <span className={styles.label}>{t("DistrictNamingStyle")}</span>
+                    {districtDropdown(selectedDistrict, selectedDistrictStyle, selectedDistrictName)}
+                </div>}
                 {hasRoad ? <>
                     <div className={styles.compactLabel}>{t("CurrentName")}</div>
                     <div className={styles.currentName}>{roadName}</div>
@@ -348,28 +530,48 @@ function RoadNamesPanel() {
                         </Tooltip>) : <div className={styles.hint}>{t(excludedCount > 0 ? "ExclusionsUnavailable" : "NoSuggestions")}</div>}
                     <button className={styles.button + " " + styles.fullButton}
                         onClick={() => trigger(group, "refresh")}>{t("Refresh")}</button>
-                </> : <div className={styles.hint}>{t("SelectRoad")}</div>}
+                </> : !selectedDistrict && <div className={styles.hint}>{t("SelectRoadOrDistrict")}</div>}
                 {message && <div className={styles.message}>{translate(message) ?? message}</div>}
-                <div className={styles.scanSection}>
-                    <Tooltip tooltip={`${t("ConfirmScan")} ${scanModes[existingMode] ?? ""}`}>
-                        <button type="button"
-                            className={`${styles.scanButton} ${confirmScan ? styles.scanArmed : ""}`}
-                            onClick={() => {
-                                if (confirmScan) {
-                                    setConfirmScan(false);
-                                    trigger(group, "scanExisting");
-                                } else {
-                                    setConfirmScan(true);
-                                }
-                            }}>
-                            {confirmScan ? t("ConfirmAgain")
-                                : existingMode === 2 ? t("RenameAll") : t("CheckExisting")}
-                        </button>
-                    </Tooltip>
+                <div className={`${styles.scanSection} ${styles.scanActions}`}>
+                    {scanButton("city", t(renameMode ? "RenameAll" : "CheckExisting"),
+                        () => trigger(group, "scanExisting"))}
+                    {selectedDistrict && scanButton("selected-district", t("OnlyDistrict"),
+                        () => trigger(group, "scanDistrict", selectedDistrict),
+                        selectedDistrictName ? `${t("OnlyDistrict")} · ${selectedDistrictName}` : t("OnlyDistrict"))}
                 </div>
             </div>
-        </Panel>
-        {settingsOpen && <SettingsErrorBoundary onDismiss={() => setSettingsOpen(false)}>{createPortal(<div ref={settingsRef} className={styles.settingsFloating}
+    );
+
+    return <>
+        <div ref={setPortalHost} className={styles.gamePortalLayer} />
+        {contextBounds ? portalHost && createPortal(
+            <div ref={contextRef} className={`${styles.settingsFloating} ${styles.panel} ${styles.contextFloating} ${sizeClass}`}
+                style={{
+                    left: contextPosition.left,
+                    top: contextPosition.top,
+                    maxHeight: Math.max(0, window.innerHeight - contextPosition.top - 8)
+                }}
+                onMouseDown={event => event.stopPropagation()}
+                onClick={event => event.stopPropagation()}>
+                <div className={styles.windowHeader} onMouseDown={startContextDrag}>
+                    <span className={styles.windowTitle}>{t("Title")}</span>
+                    <button type="button" className={styles.settingsClose} aria-label={t("Cancel")}
+                        onMouseDown={event => event.stopPropagation()} onClick={closePanel}>
+                        <svg viewBox="0 0 24 24" className={styles.closeIcon}>
+                            <path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor"
+                                strokeWidth="4" strokeLinecap="round" />
+                        </svg>
+                    </button>
+                </div>
+                {panelContent}
+            </div>, portalHost) :
+            <Panel className={`${styles.panel} ${sizeClass}`} draggable initialPosition={{ x: 0.65, y: 0.2 }}
+                theme={{ titleBar: styles.windowHeader, title: styles.windowTitle }}
+                header={t("Title")} onClose={closePanel}>
+                {panelContent}
+            </Panel>}
+        {optionsWindow && portalHost && <SettingsErrorBoundary onDismiss={() => setOptionsWindow(null)}>{createPortal(
+            <div key={optionsWindow} ref={settingsRef} className={`${styles.settingsFloating} ${optionsWindow === "districts" ? styles.districtsFloating : ""} ${sizeClass}`}
             style={{
                 left: settingsPosition.left,
                 top: settingsPosition.top,
@@ -389,17 +591,53 @@ function RoadNamesPanel() {
                     event.preventDefault();
                     event.stopPropagation();
                 }}>
-                <span className={styles.windowTitle}>{t("SettingsTitle")}</span>
+                <span className={styles.windowTitle}>{t(optionsWindow === "districts" ? "Districts" : "SettingsTitle")}</span>
                 <button type="button" className={styles.settingsClose}
                     aria-label={t("Cancel")} onMouseDown={event => event.stopPropagation()}
-                    onClick={() => { settingsDrag.current = null; setSettingsOpen(false); }}>
+                    onClick={() => {
+                        settingsDrag.current = null;
+                        setOptionsWindow(optionsWindow === "districts" ? "settings" : null);
+                    }}>
                     <svg viewBox="0 0 24 24" className={styles.closeIcon}>
                         <path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor"
                             strokeWidth="4" strokeLinecap="round" />
                     </svg>
                 </button>
             </div>
-            <div className={styles.settingsContent}>
+            {optionsWindow === "districts" ? <div className={`${styles.settingsContent} ${styles.districtsContent}`}>
+                <div className={styles.districtRow}>
+                    <span className={styles.compactLabel}>{t("District")}</span>
+                    <span className={styles.compactLabel}>{t("DistrictNamingStyle")}</span>
+                    <span />
+                </div>
+                {districts.length > 0 ? districts.map(district => (
+                    <div className={styles.districtRow} key={district.id}>
+                        <span className={styles.districtName}>{district.name}</span>
+                        {districtDropdown(district.id, district.style, district.name)}
+                        <div className={styles.districtAction}>{scanButton(`district-${district.id}`, t(renameMode ? "RenameShort" : "CheckShort"),
+                            () => trigger(group, "scanDistrict", district.id),
+                            `${t(renameMode ? "RenameShort" : "CheckShort")} · ${district.name}`)}</div>
+                    </div>
+                )) : <div className={styles.hint}>{t("NoDistricts")}</div>}
+                {districts.length > 0 && <div className={styles.scanSection}>
+                    {scanButton("all-districts", t(renameMode ? "RenameAllDistricts" : "CheckAllDistricts"),
+                        () => trigger(group, "scanAllDistricts"))}
+                </div>}
+            </div> : <div className={styles.settingsContent}>
+                <button type="button" className={`${styles.button} ${styles.fullButton} ${styles.districtsButton}`}
+                    onClick={() => setOptionsWindow("districts")}>{t("Districts")}</button>
+                <div className={styles.uiSizeRow}>
+                    <span>{t("UiSize")}</span>
+                    <div className={styles.uiSizeChoices} role="group" aria-label={t("UiSize")}>
+                        {[true, false].map(normal => (
+                            <button key={String(normal)} type="button" aria-pressed={normalSize === normal}
+                                className={`${styles.uiSizeChoice} ${normalSize === normal ? styles.uiSizeSelected : ""}`}
+                                onClick={() => trigger(group, "setNormalUiSize", normal ? 1 : 0)}>
+                                {t(normal ? "UiNormal" : "UiCompact")}
+                            </button>
+                        ))}
+                    </div>
+                </div>
                 <div className={styles.sectionTitle}>{t("AutomaticNamingSection")}</div>
                 <SettingsToggle checked={numberRamps} label={t("NumberRamps")}
                     onChange={next => trigger(group, "setNumberRamps", next ? 1 : 0)} />
@@ -415,7 +653,7 @@ function RoadNamesPanel() {
                                 className={`${styles.modeChoice} ${existingMode === index ? styles.modeSelected : ""}`}
                                 onClick={() => {
                                     trigger(group, "setExistingMode", index);
-                                    setConfirmScan(false);
+                                    setConfirmScan(null);
                                 }}>
                                 {name}
                             </button>)}
@@ -443,14 +681,27 @@ function RoadNamesPanel() {
                             onClick={() => trigger(group, "removeExclusions")}>{t("RemoveExclusions")}</button>
                     </div>
                 </div>
-            </div>
-        </div>, document.body)}</SettingsErrorBoundary>}
+            </div>}
+        </div>, portalHost)}</SettingsErrorBoundary>}
     </>;
 }
 
+const extendSelectedInfoActions = (sections: Record<string, ComponentType<ActionsSection>>) => {
+    const key = "Game.UI.InGame.ActionsSection";
+    const Actions = sections[key];
+    if (Actions)
+        sections[key] = (props: ActionsSection) => <SelectedInfoActions Actions={Actions} {...props} />;
+    return sections;
+};
+
 const register: ModRegistrar = registry => {
+    // This export is a component map, although the registry typings describe only component exports.
+    registry.extend(
+        "game-ui/game/components/selected-info-panel/selected-info-sections/selected-info-sections.tsx",
+        "selectedInfoSectionComponents",
+        extendSelectedInfoActions as unknown as ModuleRegistryExtend
+    );
     registry.append("GameTopRight", Launcher);
     registry.append("Game", RoadNamesPanel);
 };
 export default register;
-

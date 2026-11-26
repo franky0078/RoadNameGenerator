@@ -3,6 +3,7 @@ using Unity.Entities;
 
 namespace RoadNameGenerator.Systems
 {
+    // Attach the override to the district itself so it is saved with the city.
     public struct DistrictNamingStyle : IComponentData, ISerializable
     {
         public int Style;

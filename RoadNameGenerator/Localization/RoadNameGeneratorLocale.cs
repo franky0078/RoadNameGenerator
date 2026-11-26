@@ -815,6 +815,25 @@ namespace RoadNameGenerator.Localization
             for (int i = 0; i < districtKeys.Length; i++)
                 entries["RoadNameGenerator.UI." + districtKeys[i]] = districtText[i];
 
+            string[] themeKeys = { "DistrictCountry", "DistrictTheme", "ThemeStandard", "ThemeHarbor", "ThemeIndustry" };
+            string[] themeText = language switch
+            {
+                "de" => new[] { "Land", "Namensstil", "Standard", "Hafen", "Industrie" },
+                "fr" => new[] { "Pays", "Thème des noms", "Standard", "Port", "Industrie" },
+                "es" => new[] { "País", "Tema de los nombres", "Estándar", "Puerto", "Industria" },
+                "it" => new[] { "Paese", "Tema dei nomi", "Standard", "Porto", "Industria" },
+                "pl" => new[] { "Kraj", "Motyw nazw", "Standardowy", "Port", "Przemysł" },
+                "ja" => new[] { "国", "名前のテーマ", "標準", "港湾", "工業" },
+                "ko" => new[] { "국가", "이름 테마", "기본", "항만", "산업" },
+                "ru" => new[] { "Страна", "Тематика названий", "Обычная", "Порт", "Промышленность" },
+                "pt-BR" => new[] { "País", "Tema dos nomes", "Padrão", "Porto", "Indústria" },
+                "zh-HANS" => new[] { "国家", "命名主题", "标准", "港口", "工业" },
+                "zh-HANT" => new[] { "國家", "命名主題", "標準", "港口", "工業" },
+                _ => new[] { "Country", "Name theme", "Standard", "Harbor", "Industry" }
+            };
+            for (int i = 0; i < themeKeys.Length; i++)
+                entries["RoadNameGenerator.UI." + themeKeys[i]] = themeText[i];
+
             string[] actionKeys = { "OnlyDistrict", "SelectDistrict", "RenameShort", "CheckShort", "RenameAllDistricts", "CheckAllDistricts", "ConfirmShort", "UiSize", "UiNormal", "UiCompact" };
             string[] actionText = language switch
             {

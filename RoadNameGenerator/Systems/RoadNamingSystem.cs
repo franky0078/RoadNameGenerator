@@ -652,8 +652,8 @@ namespace RoadNameGenerator.Systems
         }
 
         private IRoadNameGenerator GetNameGenerator(
-            (NamingStyle Style, CustomNameMode CustomMode) source,
-            Dictionary<(NamingStyle Style, CustomNameMode CustomMode), IRoadNameGenerator> generators)
+            (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) source,
+            Dictionary<(NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme), IRoadNameGenerator> generators)
         {
             if (generators.TryGetValue(source, out IRoadNameGenerator cached))
                 return cached;
@@ -728,6 +728,9 @@ namespace RoadNameGenerator.Systems
                 _ =>
                     m_AmericanNameGenerator
             };
+
+            if (source.Theme != NamingTheme.Standard)
+                generator = new ThemedRoadNameGenerator(generator, source.Style, source.Theme, m_UsedRoadNames);
 
             var configured = new CustomRoadNameGenerator(generator,
                 source.CustomMode, CustomRoadNameList.Names, m_UsedRoadNames);
@@ -843,7 +846,7 @@ namespace RoadNameGenerator.Systems
 
                 int renamedRoadCount = 0;
                 int registeredWithoutRenameCount = 0;
-                var generators = new Dictionary<(NamingStyle, CustomNameMode), IRoadNameGenerator>();
+                var generators = new Dictionary<(NamingStyle, CustomNameMode, NamingTheme), IRoadNameGenerator>();
 
                 // Main motorways must receive their names before their ramps.
                 unknownRoads.Sort((a, b) =>
@@ -979,7 +982,7 @@ namespace RoadNameGenerator.Systems
 
             try
             {
-                var generators = new Dictionary<(NamingStyle, CustomNameMode), IRoadNameGenerator>();
+                var generators = new Dictionary<(NamingStyle, CustomNameMode, NamingTheme), IRoadNameGenerator>();
                 var orderedRoads = new List<(Entity Road, Entity District, bool IsRamp)>();
                 bool needDistrict = !wholeCity || !m_DistrictProfiles.IsEmptyIgnoreFilter;
                 foreach (Entity road in aggregateEntities)
@@ -1013,6 +1016,9 @@ namespace RoadNameGenerator.Systems
                         DetectRoadCategory(aggregateEntity);
 
                     var source = GetDistrictNameSource(district);
+                    if (isRamp)
+                        source.Theme = NamingTheme.Standard;
+
                     IRoadNameGenerator nameGenerator = GetNameGenerator(source, generators);
                     if (!ShouldRenameExistingRoad(
                             aggregateEntity,

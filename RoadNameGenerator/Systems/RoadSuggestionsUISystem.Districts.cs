@@ -4,6 +4,7 @@ using Colossal.UI.Binding;
 using Game.Areas;
 using Game.Common;
 using Game.Tools;
+using RoadNameGenerator.Naming;
 using Unity.Collections;
 using Unity.Entities;
 
@@ -14,7 +15,7 @@ namespace RoadNameGenerator.Systems
         private EntityQuery m_DistrictQuery;
         private Entity m_SelectedDistrict;
         private RawValueBinding m_DistrictsBinding;
-        private List<(string Id, string Name, int Style)> m_DistrictRows = new();
+        private List<(string Id, string Name, int Style, NamingTheme Theme)> m_DistrictRows = new();
         private bool m_DistrictsOpen;
         private float m_NextDistrictRefresh;
 
@@ -31,6 +32,8 @@ namespace RoadNameGenerator.Systems
                 () => m_NamingSystem.GetDistrictName(m_SelectedDistrict)));
             AddUpdateBinding(new GetterValueBinding<int>(Group, "selectedDistrictStyle",
                 () => m_NamingSystem.GetDistrictStyle(m_SelectedDistrict)));
+            AddUpdateBinding(new GetterValueBinding<int>(Group, "selectedDistrictTheme",
+                () => (int)m_NamingSystem.GetDistrictTheme(m_SelectedDistrict)));
             m_DistrictsBinding = new RawValueBinding(Group, "districts", WriteDistricts);
             AddBinding(m_DistrictsBinding);
             AddBinding(new TriggerBinding<int>(Group, "setDistrictsOpen", value =>
@@ -40,6 +43,7 @@ namespace RoadNameGenerator.Systems
                     RefreshDistricts();
             }));
             AddBinding(new TriggerBinding<string, int>(Group, "setDistrictStyle", SetDistrictStyle));
+            AddBinding(new TriggerBinding<string, int>(Group, "setDistrictTheme", SetDistrictTheme));
             AddBinding(new TriggerBinding<string>(Group, "scanDistrict", ScanDistrict));
             AddBinding(new TriggerBinding(Group, "scanAllDistricts", () =>
             {
@@ -96,6 +100,18 @@ namespace RoadNameGenerator.Systems
             if (district == Entity.Null || !m_NamingSystem.SetDistrictStyle(district, style))
                 return;
 
+            RefreshDistrictSettings();
+        }
+
+        private void SetDistrictTheme(string id, int theme)
+        {
+            Entity district = ResolveDistrictAction(id);
+            if (district != Entity.Null && m_NamingSystem.SetDistrictTheme(district, theme))
+                RefreshDistrictSettings();
+        }
+
+        private void RefreshDistrictSettings()
+        {
             if (m_DistrictsOpen)
                 RefreshDistricts();
             if (m_Road != Entity.Null)
@@ -106,10 +122,10 @@ namespace RoadNameGenerator.Systems
         {
             m_NextDistrictRefresh = UnityEngine.Time.unscaledTime + 0.5f;
             using NativeArray<Entity> districts = m_DistrictQuery.ToEntityArray(Allocator.Temp);
-            var rows = new List<(string Id, string Name, int Style)>(districts.Length);
+            var rows = new List<(string Id, string Name, int Style, NamingTheme Theme)>(districts.Length);
             foreach (Entity district in districts)
                 rows.Add((DistrictId(district), m_NamingSystem.GetDistrictName(district),
-                    m_NamingSystem.GetDistrictStyle(district)));
+                    m_NamingSystem.GetDistrictStyle(district), m_NamingSystem.GetDistrictTheme(district)));
 
             rows.Sort((first, second) =>
             {
@@ -135,6 +151,8 @@ namespace RoadNameGenerator.Systems
                 writer.Write(row.Name);
                 writer.PropertyName("style");
                 writer.Write(row.Style);
+                writer.PropertyName("theme");
+                writer.Write((int)row.Theme);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

@@ -14,10 +14,11 @@ const open$ = bindValue<boolean>(group, "open", false);
 const hasInfoSelection$ = bindValue<boolean>(group, "hasInfoSelection", false);
 const hasRoad$ = bindValue<boolean>(group, "hasRoad", false);
 const roadName$ = bindValue<string>(group, "roadName", "");
-type DistrictRow = { id: string; name: string; style: number };
+type DistrictRow = { id: string; name: string; style: number; theme: number };
 const selectedDistrict$ = bindValue<string>(group, "selectedDistrict", "");
 const selectedDistrictName$ = bindValue<string>(group, "selectedDistrictName", "");
 const selectedDistrictStyle$ = bindValue<number>(group, "selectedDistrictStyle", -1);
+const selectedDistrictTheme$ = bindValue<number>(group, "selectedDistrictTheme", 0);
 const districts$ = bindValue<DistrictRow[]>(group, "districts", []);
 const token$ = bindValue<string>(group, "token", "");
 const message$ = bindValue<string>(group, "message", "");
@@ -179,7 +180,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize
     const anchor = useRef<HTMLButtonElement>(null);
     const track = useRef<HTMLDivElement>(null);
     const dragging = useRef(false);
-    const visible = 8;
+    const visible = Math.min(8, items.length);
     const maximum = Math.max(0, items.length - visible);
     const scrollTo = (value: number) => setOffset(Math.max(0, Math.min(maximum, value)));
     useEffect(() => {
@@ -206,7 +207,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize
         const rect = anchor.current.getBoundingClientRect();
         const iconHeight = anchor.current.querySelector("svg")?.getBoundingClientRect().height ?? 0;
         const scale = iconHeight / (normalSize ? 16 : 13) || 1;
-        const height = (normalSize ? 266 : 216) * scale;
+        const height = (visible * (normalSize ? 32 : 26) + (normalSize ? 10 : 8)) * scale;
         const width = Math.min((normalSize ? 260 : 224) * scale, window.innerWidth - 16);
         const gap = 4 * scale;
         const below = rect.bottom + gap;
@@ -231,7 +232,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize
         </Tooltip>
         {open && portalHost && createPortal(<div className={normalSize ? `${styles.styleLayer} ${styles.normal}` : styles.styleLayer}
             onMouseDown={event => { event.stopPropagation(); setOpen(false); dragging.current = false; }}>
-            <div className={styles.styleMenu} style={{ left: position.left, top: position.top }}
+            <div className={`${styles.styleMenu} ${maximum === 0 ? styles.shortStyleMenu : ""}`} style={{ left: position.left, top: position.top }}
                 onMouseDown={event => event.stopPropagation()}
                 onPointerDown={event => event.stopPropagation()}
                 onClick={event => event.stopPropagation()}
@@ -249,7 +250,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize
                             {item.label}
                         </button>)}
                 </div>
-                <div ref={track} className={styles.styleTrack} role="scrollbar" tabIndex={0}
+                {maximum > 0 && <div ref={track} className={styles.styleTrack} role="scrollbar" tabIndex={0}
                     aria-orientation="vertical" aria-valuemin={0} aria-valuemax={maximum} aria-valuenow={offset}
                     onMouseDown={event => {
                         if (event.button !== 0) return;
@@ -267,7 +268,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize
                     }}>
                     <div className={styles.styleThumb} style={{ height: `${visible / items.length * 100}%`,
                         top: `${offset / items.length * 100}%` }} />
-                </div>
+                </div>}
             </div>
         </div>, portalHost)}
     </>;
@@ -327,6 +328,7 @@ function RoadNamesPanel() {
     const selectedDistrict = useValue(selectedDistrict$);
     const selectedDistrictName = useValue(selectedDistrictName$);
     const selectedDistrictStyle = useValue(selectedDistrictStyle$);
+    const selectedDistrictTheme = useValue(selectedDistrictTheme$);
     const districts = useValue(districts$);
     const token = useValue(token$);
     const message = useValue(message$);
@@ -366,15 +368,21 @@ function RoadNamesPanel() {
         ? t("MixedSource") : styleName(selectedStyle.key);
     const countryStyles = namingStyles.map(style => ({ value: style.value, label: styleName(style.key) }));
     const sourceItems = [{ value: -1, label: t("CustomSource") }, ...countryStyles];
-    const districtItems = [{ value: -1, label: t("UseGeneralStyle") },
-        ...countryStyles.filter(item => item.value !== 14 && item.value !== 16 && item.value !== 17)];
+    const districtItems = [{ value: -1, label: t("UseGeneralStyle") }, ...countryStyles];
+    const themeItems = [
+        { value: 0, label: t("ThemeStandard") },
+        { value: 1, label: t("ThemeHarbor") },
+        { value: 2, label: t("ThemeIndustry") },
+    ];
 
-    const districtDropdown = (id: string, style: number, districtName: string) => {
-        const label = districtItems.find(item => item.value === style)?.label ?? t("UseGeneralStyle");
-        return <NameSourceDropdown key={id} label={label} normalSize={normalSize} portalHost={portalHost}
+    const districtDropdown = (id: string, districtName: string, selected: number,
+        items: { value: number; label: string }[], action: "setDistrictStyle" | "setDistrictTheme") => {
+        const label = items.find(item => item.value === selected)?.label ?? items[0].label;
+        return <NameSourceDropdown key={`${id}:${action}`} label={label}
+            normalSize={normalSize} portalHost={portalHost}
             hint={districtName ? `${districtName} · ${label}` : label}
-            items={districtItems} selected={style}
-            onSelect={value => trigger(group, "setDistrictStyle", id, value)} />;
+            items={items} selected={selected}
+            onSelect={value => trigger(group, action, id, value)} />;
     };
     const scanModes = [t("ScanGameOnly"), t("ScanNonMatching"), t("ScanAll")];
     const renameMode = existingMode === 2;
@@ -449,7 +457,7 @@ function RoadNamesPanel() {
     useEffect(() => {
         setConfirmScan(null);
     }, [existingMode, overwriteNames, numberRamps, namingStyle, customMode, exclusionsEnabled,
-        excludedCount, count, selectedDistrict, selectedDistrictStyle, districts, optionsWindow]);
+        excludedCount, count, selectedDistrict, selectedDistrictStyle, selectedDistrictTheme, districts, optionsWindow]);
     useEffect(() => {
         if (!confirmScan) return;
         const timeout = window.setTimeout(() => setConfirmScan(null), 5000);
@@ -514,10 +522,18 @@ function RoadNamesPanel() {
                         </button>
                     </Tooltip>
                 </div>
-                {selectedDistrict && <div className={`${styles.styleRow} ${styles.districtStyleRow}`}>
-                    <span className={styles.label}>{t("DistrictNamingStyle")}</span>
-                    {districtDropdown(selectedDistrict, selectedDistrictStyle, selectedDistrictName)}
-                </div>}
+                {selectedDistrict && <>
+                    <div className={`${styles.styleRow} ${styles.districtStyleRow}`}>
+                        <span className={styles.label}>{t("DistrictCountry")}</span>
+                        {districtDropdown(selectedDistrict, selectedDistrictName, selectedDistrictStyle,
+                            districtItems, "setDistrictStyle")}
+                    </div>
+                    <div className={`${styles.styleRow} ${styles.districtStyleRow}`}>
+                        <span className={styles.label}>{t("DistrictTheme")}</span>
+                        {districtDropdown(selectedDistrict, selectedDistrictName, selectedDistrictTheme,
+                            themeItems, "setDistrictTheme")}
+                    </div>
+                </>}
                 {hasRoad ? <>
                     <div className={styles.compactLabel}>{t("CurrentName")}</div>
                     <div className={styles.currentName}>{roadName}</div>
@@ -607,13 +623,19 @@ function RoadNamesPanel() {
             {optionsWindow === "districts" ? <div className={`${styles.settingsContent} ${styles.districtsContent}`}>
                 <div className={styles.districtRow}>
                     <span className={styles.compactLabel}>{t("District")}</span>
-                    <span className={styles.compactLabel}>{t("DistrictNamingStyle")}</span>
+                    <span className={`${styles.compactLabel} ${styles.districtCountry}`}>{t("DistrictCountry")}</span>
+                    <span className={`${styles.compactLabel} ${styles.districtTheme}`}>{t("DistrictTheme")}</span>
                     <span />
                 </div>
                 {districts.length > 0 ? districts.map(district => (
                     <div className={styles.districtRow} key={district.id}>
                         <span className={styles.districtName}>{district.name}</span>
-                        {districtDropdown(district.id, district.style, district.name)}
+                        <div className={styles.districtCountry}>
+                            {districtDropdown(district.id, district.name, district.style, districtItems, "setDistrictStyle")}
+                        </div>
+                        <div className={styles.districtTheme}>
+                            {districtDropdown(district.id, district.name, district.theme, themeItems, "setDistrictTheme")}
+                        </div>
                         <div className={styles.districtAction}>{scanButton(`district-${district.id}`, t(renameMode ? "RenameShort" : "CheckShort"),
                             () => trigger(group, "scanDistrict", district.id),
                             `${t(renameMode ? "RenameShort" : "CheckShort")} · ${district.name}`)}</div>

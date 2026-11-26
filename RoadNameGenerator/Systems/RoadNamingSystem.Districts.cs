@@ -36,11 +36,12 @@ namespace RoadNameGenerator.Systems
         private void CreateDistrictLookup()
         {
             m_DistrictAreaSearch = World.GetOrCreateSystemManaged<Game.Areas.SearchSystem>();
-            m_DistrictProfiles = GetEntityQuery(
-                ComponentType.ReadOnly<District>(),
-                ComponentType.ReadOnly<DistrictNamingStyle>(),
-                ComponentType.Exclude<Deleted>(),
-                ComponentType.Exclude<Temp>());
+            m_DistrictProfiles = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<District>() },
+                Any = new[] { ComponentType.ReadOnly<DistrictNamingStyle>(), ComponentType.ReadOnly<DistrictNamingTheme>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() }
+            });
         }
 
         internal Entity ResolveDistrict(Entity district)
@@ -80,15 +81,41 @@ namespace RoadNameGenerator.Systems
             return true;
         }
 
-        private static bool IsCountryStyle(int style) => Enum.IsDefined(typeof(NamingStyle), style) &&
-            (NamingStyle)style != NamingStyle.SwissFrench &&
-            (NamingStyle)style != NamingStyle.SwissItalian &&
-            (NamingStyle)style != NamingStyle.SwissRomansh;
+        private static bool IsCountryStyle(int style) => Enum.IsDefined(typeof(NamingStyle), style);
+
+        internal NamingTheme GetDistrictTheme(Entity district)
+        {
+            if (ResolveDistrict(district) == Entity.Null ||
+                !EntityManager.HasComponent<DistrictNamingTheme>(district))
+                return NamingTheme.Standard;
+
+            var theme = (NamingTheme)EntityManager.GetComponentData<DistrictNamingTheme>(district).Theme;
+            return theme == NamingTheme.Harbor || theme == NamingTheme.Industry
+                ? theme : NamingTheme.Standard;
+        }
+
+        internal bool SetDistrictTheme(Entity district, int value)
+        {
+            var theme = (NamingTheme)value;
+            if (ResolveDistrict(district) == Entity.Null ||
+                !Enum.IsDefined(typeof(NamingTheme), theme) ||
+                GetDistrictTheme(district) == theme)
+                return false;
+
+            if (theme == NamingTheme.Standard)
+                EntityManager.RemoveComponent<DistrictNamingTheme>(district);
+            else if (EntityManager.HasComponent<DistrictNamingTheme>(district))
+                EntityManager.SetComponentData(district, new DistrictNamingTheme { Theme = value });
+            else
+                EntityManager.AddComponentData(district, new DistrictNamingTheme { Theme = value });
+
+            return true;
+        }
 
         internal string GetDistrictName(Entity district) => ResolveDistrict(district) == Entity.Null
             ? string.Empty : m_NameSystem.GetRenderedLabelName(district);
 
-        internal (NamingStyle Style, CustomNameMode CustomMode) GetRoadNameSource(Entity road)
+        internal (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) GetRoadNameSource(Entity road)
         {
             if (IsUsableEntity(road) && !m_DistrictProfiles.IsEmptyIgnoreFilter)
             {
@@ -98,14 +125,15 @@ namespace RoadNameGenerator.Systems
             return GetDistrictNameSource(Entity.Null);
         }
 
-        private (NamingStyle Style, CustomNameMode CustomMode) GetDistrictNameSource(Entity district)
+        private (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) GetDistrictNameSource(Entity district)
         {
             int style = GetDistrictStyle(district);
+            NamingTheme theme = GetDistrictTheme(district);
             if (style >= 0)
-                return ((NamingStyle)style, CustomNameMode.Disabled);
+                return ((NamingStyle)style, CustomNameMode.Disabled, theme);
 
             return (Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American,
-                Mod.Settings?.CustomNames ?? CustomNameMode.Disabled);
+                Mod.Settings?.CustomNames ?? CustomNameMode.Disabled, theme);
         }
 
         private Entity FindRoadDistrict(Entity road)
@@ -138,6 +166,7 @@ namespace RoadNameGenerator.Systems
                 if (!math.isfinite(controlLength) || controlLength <= 0f)
                     continue;
 
+                // Sample curved roads by length, keeping the area queries bounded even on long edges.
                 int samples = (int)math.clamp(math.ceil(controlLength / 8f), 4f, 256f);
                 float2 previous = curve.a.xz;
                 for (int step = 1; step <= samples; step++)

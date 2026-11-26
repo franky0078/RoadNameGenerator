@@ -31,6 +31,7 @@
 		- Can rename existing roads
 		- Several naming styles and road categories
 		- District-specific road naming styles. Each district can use its own country style or inherit the citywide default.
+		- District-specific naming styles for harbor and industrial districts
 		- Avoids duplicate road names
 		- Supports single-lane and two-lane highway ramps.
 		- Custom road names: Create your own name list
@@ -82,7 +83,7 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-roadname-generator.1940848/" />
 
 	<!-- Versionsnummer der Mod -->
-	<ModVersion Value="2.7.0" />
+	<ModVersion Value="2.7.1" />
 
 	<!-- Empfohlene Spielversion -->
 	<GameVersion Value="1.6.*" />
@@ -97,9 +98,7 @@
 	<ChangeLog>
 		Latest changes:
 
-		- added district-specific road naming styles
-		- added normal and compact UI sizes
-		- added roadname generator button to district and road info panels
+		- added district-specific naming style (harbor and industrial) 
 	</ChangeLog>
 
 	<ExternalLink Type="github" Url="https://github.com/franky0078/RoadNameGenerator" />

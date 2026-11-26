@@ -23,7 +23,7 @@ namespace RoadNameGenerator.Systems
         private bool m_Open;
         private NamingStyle m_Style;
         private CustomNameMode m_CustomMode;
-        private (NamingStyle Style, CustomNameMode CustomMode) m_RoadSource;
+        private (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) m_RoadSource;
         private int m_ListRevision;
         private int m_ExclusionRevision;
         private bool m_ExclusionsEnabled;
@@ -164,6 +164,7 @@ namespace RoadNameGenerator.Systems
             if (Mod.Settings == null ||
                 (value != (int)CustomNameMode.CustomOnly && value != (int)CustomNameMode.Mixed))
                 return;
+            // Keep the predefined style for switching back and for mixed mode.
             Mod.Settings.CustomNames = (CustomNameMode)value;
             Mod.Settings.ApplyAndSave();
             Refresh();
@@ -218,7 +219,7 @@ namespace RoadNameGenerator.Systems
             m_NumberRamps = Mod.Settings?.NumberRamps ?? true;
             m_ExclusionsEnabled = Mod.Settings?.UseNameExclusions ?? true;
             m_RoadSource = m_NamingSystem.GetRoadNameSource(m_Road);
-            m_Suggestions = m_NamingSystem.GetSuggestions(m_Road, m_RoadSource.Style, m_RoadSource.CustomMode);
+            m_Suggestions = m_NamingSystem.GetSuggestions(m_Road, m_RoadSource.Style, m_RoadSource.CustomMode, m_RoadSource.Theme);
             m_Token = $"{m_Road.Index}:{m_Road.Version}:{++m_Revision}";
             m_Message = message;
         }

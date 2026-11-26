@@ -213,6 +213,7 @@
     pointer-events: auto;
 }
 .styleOptions { display: flex; flex-direction: column; flex: 1; height: 208rem; }
+.shortStyleMenu .styleOptions { height: auto; }
 .styleTrack { position: relative; width: 12rem; height: 208rem; margin-left: 4rem;
     background-color: rgba(255, 255, 255, 0.08); border-radius: 4rem; cursor: pointer; }
 .styleThumb { position: absolute; width: 6rem; left: 3rem; border-radius: 3rem;
@@ -265,7 +266,7 @@
 .districtStyleRow { padding-right: 33rem; }
 .districtStyleRow .styleToggle { width: 54.3%; }
 .districtsButton { margin-bottom: 9rem; }
-.settingsFloating.districtsFloating { width: 370rem; }
+.settingsFloating.districtsFloating { width: 460rem; }
 .districtsContent { max-height: 360rem; }
 .districtRow {
     display: flex;
@@ -274,10 +275,12 @@
     gap: 7rem;
     padding: 3rem 0;
     border-bottom: 1rem solid rgba(255,255,255,.13);
-    > span { flex: 1; min-width: 0; }
-    > span + span, > .styleToggle { flex: 0 0 48%; }
-    > span:last-child, > .districtAction { flex: 0 0 24%; min-width: 0; }
-    > .styleToggle { box-sizing: border-box; height: auto; min-height: 27rem; }
+    > * { min-width: 0; }
+    > :first-child { flex: 1; }
+    > .districtCountry { flex: 0 0 36%; }
+    > .districtTheme { flex: 0 0 23%; }
+    > :last-child { flex: 0 0 21%; }
+    .styleToggle { width: 100%; box-sizing: border-box; height: auto; min-height: 27rem; }
     .styleValue { min-width: 0; white-space: normal; overflow-wrap: break-word; }
 }
 .districtName { font-size: 12rem; line-height: 1.25; overflow-wrap: break-word; }
@@ -319,7 +322,7 @@
 .launcher.normal { width: 40rem; height: 40rem; }
 .panel.normal { width: 348rem; }
 .settingsFloating.normal { width: 340rem; }
-.districtsFloating.normal { width: 420rem; }
+.districtsFloating.normal { width: 525rem; }
 
 .normal {
     .icon { width: 28rem; height: 28rem; }
@@ -335,10 +338,11 @@
     .districtStyleRow { padding-right: 38rem; }
     .districtStyleRow .styleToggle { width: 54.3%; }
     .styleToggle { height: 32rem; padding: 6rem 8rem; font-size: 14rem; }
-    .districtRow > .styleToggle { height: auto; min-height: 32rem; }
+    .districtRow .styleToggle { height: auto; min-height: 32rem; }
     .styleIndicator { width: 16rem; height: 16rem; margin-left: 8rem; }
     .styleMenu { width: 260rem; padding: 4rem; }
     .styleOptions, .styleTrack { height: 256rem; }
+    .shortStyleMenu .styleOptions { height: auto; }
     .styleItem { height: 32rem; padding: 7rem 10rem; font-size: 14rem; }
     .label, .uiSizeRow { font-size: 13rem; }
     .currentName { font-size: 17rem; margin-bottom: 7rem; }

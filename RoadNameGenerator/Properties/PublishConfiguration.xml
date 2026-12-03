@@ -83,7 +83,7 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-roadname-generator.1940848/" />
 
 	<!-- Versionsnummer der Mod -->
-	<ModVersion Value="2.7.1" />
+	<ModVersion Value="2.7.2" />
 
 	<!-- Empfohlene Spielversion -->
 	<GameVersion Value="1.6.*" />
@@ -98,7 +98,7 @@
 	<ChangeLog>
 		Latest changes:
 
-		- added district-specific naming style (harbor and industrial) 
+		- update for patch 1.7.0f1
 	</ChangeLog>
 
 	<ExternalLink Type="github" Url="https://github.com/franky0078/RoadNameGenerator" />

@@ -10,57 +10,51 @@
 	<ShortDescription Value="Automatically generates street names for various countries." />
 
 	<!-- Ausführliche Beschreibung -->
-	<LongDescription>
-		**Road Name Generator** automatically assigns road names based on the selected naming style.
+	<LongDescription>**Road Name Generator** automatically assigns road names based on the selected naming style.
 
+**Supported naming styles**
 
-		**Supported naming styles**
+- American · British · German
+- Italian · French · Swedish
+- Spanish · Australian · Canadian
+- Polish · Portuguese · Brazilian
+- Dutch · Norwegian · Danish
+- Mexican · Japanese · Swiss (German, French, Italian and Romansh)
+- Russian · Greek
 
-		- American · British · German
-		- Italian · French · Swedish
-		- Spanish · Australian · Canadian
-		- Polish · Portuguese · Brazilian
-		- Dutch · Norwegian · Danish
-		- Mexican · Japanese · Swiss (German, French, Italian and Romansh)
-		- Russian · Greek
+**Features**
 
+- Automatically names newly created roads
+- Can rename existing roads
+- Several naming styles and road categories
+- District-specific road naming styles. Each district can use its own country style or inherit the citywide default.
+- District-specific naming styles for harbor and industrial districts
+- Avoids duplicate road names
+- Supports single-lane and two-lane highway ramps.
+- Custom road names: Create your own name list
+- Flexible name sources: Use a predefined naming style, your custom list, or a mix of both
+- Customize any naming style by excluding unwanted road names.
+- Quick style selection: Switch between all 19 naming styles and your custom list directly ingame
+- Lightweight and runs automatically in the background
+- Support for all ingame languages
 
-		**Features**
+The naming style and other options can be configured in the game settings and in-game panel.
 
-		- Automatically names newly created roads
-		- Can rename existing roads
-		- Several naming styles and road categories
-		- District-specific road naming styles. Each district can use its own country style or inherit the citywide default.
-		- District-specific naming styles for harbor and industrial districts
-		- Avoids duplicate road names
-		- Supports single-lane and two-lane highway ramps.
-		- Custom road names: Create your own name list
-		- Flexible name sources: Use a predefined naming style, your custom list, or a mix of both
-		- Customize any naming style by excluding unwanted road names.
-		- Quick style selection: Switch between all 19 naming styles and your custom list directly ingame
-		- Lightweight and runs automatically in the background
-		- Support for all ingame languages
+**Important notice**
 
-		The naming style and other options can be configured in the game settings and in-game panel.
+Road names are only generated or updated while the game simulation is running and game time is advancing.
 
+If the game is paused, newly created or changed roads will be processed after the simulation is resumed.
 
-		**Important notice**
+Road Builder roads are detected and classified very reliably in most cases, based on their Road Builder category and road layout.
 
-		Road names are only generated or updated while the game simulation is running and game time is advancing.
+**Transparency note**
 
-		If the game is paused, newly created or changed roads will be processed after the simulation is resumed.
+The street name database, name variations, and translations were created with AI assistance (ChatGPT). AI was also used to assist with parts of the mod’s code.
 
-		Road Builder roads are detected and classified very reliably in most cases, based on their Road Builder category and road layout.
+Translations may contain inaccuracies or unnatural wording. If you notice any issues, please let me know so I can improve them.
 
-
-		**Transparency note**
-
-		The street name database, name variations, and translations were created with AI assistance (ChatGPT). AI was also used to assist with parts of the mod’s code.
-
-		Translations may contain inaccuracies or unnatural wording. If you notice any issues, please let me know so I can improve them.
-
-		The mod is developed and maintained by me.
-	</LongDescription>
+The mod is developed and maintained by me.</LongDescription>
 
 	<!-- Vorschaubild -->
 	<Thumbnail Value="Properties/Thumbnail.jpg" />
@@ -83,7 +77,7 @@
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-roadname-generator.1940848/" />
 
 	<!-- Versionsnummer der Mod -->
-	<ModVersion Value="2.7.3" />
+	<ModVersion Value="2.7.4" />
 
 	<!-- Empfohlene Spielversion -->
 	<GameVersion Value="1.7.*" />
@@ -95,10 +89,9 @@
 	<!-- <RequiredDLC Value="" /> -->
 
 	<!-- Änderungen dieser Version -->
-	<ChangeLog>
-		Latest changes:
+	<ChangeLog>Latest changes:
 
-		- ui fixes and performance improvements
+- ui fixes and performance improvements
 	</ChangeLog>
 
 	<ExternalLink Type="github" Url="https://github.com/franky0078/RoadNameGenerator" />

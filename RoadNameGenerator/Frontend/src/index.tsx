@@ -1,4 +1,4 @@
-import { Component, ComponentType, MouseEvent as ReactMouseEvent, ReactNode, RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, Component, ComponentType, MouseEvent as ReactMouseEvent, ReactNode, RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ModRegistrar, ModuleRegistryExtend } from "cs2/modding";
 import { game, type ActionsSection } from "cs2/bindings";
@@ -12,6 +12,7 @@ const showButton$ = bindValue<boolean>(group, "showButton", true);
 const normalUiSize$ = bindValue<boolean>(group, "normalUiSize", false);
 const open$ = bindValue<boolean>(group, "open", false);
 const hasInfoSelection$ = bindValue<boolean>(group, "hasInfoSelection", false);
+const canScanCity$ = bindValue<boolean>(group, "canScanCity", false);
 const hasRoad$ = bindValue<boolean>(group, "hasRoad", false);
 const roadName$ = bindValue<string>(group, "roadName", "");
 type DistrictRow = { id: string; name: string; style: number; theme: number };
@@ -81,7 +82,7 @@ function Launcher() {
 
 type WindowPosition = { left: number; top: number };
 type WindowDrag = WindowPosition & { mouseX: number; mouseY: number };
-let openBesideInfo: ((bounds: DOMRect) => void) | undefined;
+let openBesideInfo: ((footer: HTMLElement) => void) | undefined;
 let draggedInfoPosition: WindowPosition | undefined;
 
 function RoadSignIcon({ className }: { className: string }) {
@@ -95,15 +96,16 @@ function RoadSignIcon({ className }: { className: string }) {
 function getInfoBounds(footer: HTMLElement): DOMRect {
     const row = footer.getBoundingClientRect();
     const scale = Math.max(1, row.height / 40);
-    // Find the panel enclosing the full-width action bar, skipping its inner wrappers.
+    // Use the outer panel bounds, including any padding around the action bar.
+    let bounds = row;
     for (let parent = footer.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
         const rect = parent.getBoundingClientRect();
         if (rect.height > row.height + 70 * scale &&
             rect.width >= row.width - 2 && rect.width <= row.width + 66 * scale &&
             Math.abs(rect.bottom - row.bottom) < 40 * scale)
-            return rect;
+            bounds = rect;
     }
-    return row;
+    return bounds;
 }
 
 function SelectedInfoActions({ Actions, ...props }: ActionsSection & { Actions: ComponentType<ActionsSection> }) {
@@ -120,9 +122,11 @@ function SelectedInfoActions({ Actions, ...props }: ActionsSection & { Actions: 
         <div className={styles.infoActionSlot}>
             <Tooltip tooltip={t("Title")}>
                 <button type="button" className={styles.infoActionButton} aria-label={t("Title")}
-                    onClick={() => {
+                    onMouseDown={event => event.stopPropagation()}
+                    onClick={event => {
+                        event.stopPropagation();
                         if (footer.current)
-                            openBesideInfo?.(getInfoBounds(footer.current));
+                            openBesideInfo?.(footer.current);
                         trigger(group, "openFromInfo");
                     }}>
                     <RoadSignIcon className={styles.infoActionIcon} />
@@ -144,8 +148,9 @@ function usePanelDrag(ref: RefObject<HTMLDivElement>, moveWindow: (position: Win
     useEffect(() => {
         const move = (event: MouseEvent) => {
             const start = drag.current;
+            if (!start) return;
             const bounds = ref.current?.getBoundingClientRect();
-            if (!start || !bounds) return;
+            if (!bounds) return;
             moveWindow(clampWindow({
                 left: start.left + event.clientX - start.mouseX,
                 top: start.top + event.clientY - start.mouseY
@@ -184,6 +189,7 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize
     const maximum = Math.max(0, items.length - visible);
     const scrollTo = (value: number) => setOffset(Math.max(0, Math.min(maximum, value)));
     useEffect(() => {
+        if (!open) return;
         const move = (event: MouseEvent) => {
             if (!dragging.current || !track.current) return;
             const rect = track.current.getBoundingClientRect();
@@ -200,8 +206,9 @@ function NameSourceDropdown({ label, hint, items, selected, onSelect, normalSize
             window.removeEventListener("mousemove", move);
             window.removeEventListener("mouseup", stop);
             window.removeEventListener("keydown", escape);
+            stop();
         };
-    }, [maximum]);
+    }, [open, maximum]);
     const toggle = () => {
         if (!anchor.current) return;
         const rect = anchor.current.getBoundingClientRect();
@@ -316,6 +323,52 @@ class SettingsErrorBoundary extends Component<
     }
 }
 
+const ScanConfirmationContext = createContext<{
+    armed: string | null;
+    arm: (key: string | null) => void;
+}>({ armed: null, arm: () => {} });
+
+function ScanConfirmation({ scope, children }: { scope: object; children: ReactNode }) {
+    const [confirmation, setConfirmation] = useState<{ key: string; scope: object } | null>(null);
+    const armed = confirmation?.scope === scope ? confirmation.key : null;
+    const arm = (key: string | null) => setConfirmation(key ? { key, scope } : null);
+    useEffect(() => {
+        if (!armed) return;
+        const cancel = () => setConfirmation(null);
+        const timeout = window.setTimeout(cancel, 5000);
+        const escape = (event: KeyboardEvent) => {
+            if (event.key === "Escape") cancel();
+        };
+        window.addEventListener("keydown", escape);
+        return () => {
+            window.clearTimeout(timeout);
+            window.removeEventListener("keydown", escape);
+        };
+    }, [armed, scope]);
+    return <ScanConfirmationContext.Provider value={{ armed, arm }}>{children}</ScanConfirmationContext.Provider>;
+}
+
+function ScanButton({ action, label, description = label, hint, run, disabled = false }: {
+    action: string; label: string; description?: string; hint: string; run: () => void; disabled?: boolean;
+}) {
+    const t = useText();
+    const confirmation = useContext(ScanConfirmationContext);
+    const armed = !disabled && confirmation.armed === action;
+    return <Tooltip tooltip={disabled ? description : `${description} · ${hint}`}>
+        <button type="button" className={`${styles.scanButton} ${armed ? styles.scanArmed : ""}`}
+            disabled={disabled} aria-label={armed ? `${t("ConfirmShort")} · ${description}` : description}
+            onPointerDown={event => event.stopPropagation()}
+            onMouseDown={event => event.stopPropagation()}
+            onClick={event => {
+                event.stopPropagation();
+                confirmation.arm(armed ? null : action);
+                if (armed) run();
+            }}>
+            {armed ? t("ConfirmShort") : label}
+        </button>
+    </Tooltip>;
+}
+
 function RoadNamesPanel() {
     const menuOpen = useGameMenuOpen();
     const [portalHost, setPortalHost] = useState<HTMLDivElement | null>(null);
@@ -324,6 +377,7 @@ function RoadNamesPanel() {
     const normalSize = useValue(normalUiSize$);
     const sizeClass = normalSize ? styles.normal : "";
     const hasRoad = useValue(hasRoad$);
+    const canScanCity = useValue(canScanCity$);
     const roadName = useValue(roadName$);
     const selectedDistrict = useValue(selectedDistrict$);
     const selectedDistrictName = useValue(selectedDistrictName$);
@@ -344,9 +398,8 @@ function RoadNamesPanel() {
     const existingMode = useValue(existingMode$);
     const overwriteNames = useValue(overwriteNames$);
     const [optionsWindow, setOptionsWindow] = useState<"settings" | "districts" | null>(null);
-    const [confirmScan, setConfirmScan] = useState<string | null>(null);
-    const [contextBounds, setContextBounds] = useState<DOMRect | null>(null);
-    const [contextPosition, setContextPosition] = useState<WindowPosition>({ left: 8, top: 8 });
+    const [contextAnchor, setContextAnchor] = useState<HTMLElement | null>(null);
+    const [contextPosition, setContextPosition] = useState<WindowPosition | null>(null);
     const contextRef = useRef<HTMLDivElement>(null);
     const moveContext = useCallback((position: WindowPosition) => {
         draggedInfoPosition = position;
@@ -386,36 +439,47 @@ function RoadNamesPanel() {
     };
     const scanModes = [t("ScanGameOnly"), t("ScanNonMatching"), t("ScanAll")];
     const renameMode = existingMode === 2;
-    const scanButton = (key: string, label: string, run: () => void, description = label) => {
-        const armed = confirmScan === key;
-        return <Tooltip tooltip={`${description} · ${t("ConfirmScan")} ${scanModes[existingMode] ?? ""}`}>
-            <button type="button" className={`${styles.scanButton} ${armed ? styles.scanArmed : ""}`}
-                aria-label={armed ? `${t("ConfirmShort")} · ${description}` : description}
-                onClick={() => {
-                    if (armed) {
-                        setConfirmScan(null);
-                        run();
-                    } else {
-                        setConfirmScan(key);
-                    }
-                }}>
-                {armed ? t("ConfirmShort") : label}
-            </button>
-        </Tooltip>;
-    };
+    const confirmationScope = useMemo(() => ({}), [existingMode, overwriteNames, numberRamps,
+        namingStyle, customMode, exclusionsEnabled, excludedCount, count, selectedDistrict,
+        selectedDistrictStyle, selectedDistrictTheme, districts, optionsWindow, canScanCity]);
+    const scanHint = `${t("ConfirmScan")} ${scanModes[existingMode] ?? ""}`;
+
     useEffect(() => {
-        openBesideInfo = setContextBounds;
+        openBesideInfo = setContextAnchor;
         return () => { openBesideInfo = undefined; };
     }, []);
     useLayoutEffect(() => {
-        const bounds = contextRef.current?.getBoundingClientRect();
-        if (!open || !show || menuOpen || !contextBounds || !bounds) return;
-        const gap = 24 * (bounds.width / (normalSize ? 348 : 304));
-        const right = contextBounds.right + gap;
-        const left = right + bounds.width <= window.innerWidth - 8
-            ? right : contextBounds.left - bounds.width - gap;
-        setContextPosition(clampWindow(draggedInfoPosition ?? { left, top: contextBounds.top }, bounds));
-    }, [open, show, menuOpen, contextBounds, normalSize, portalHost]);
+        if (!open || !show || menuOpen || !contextAnchor || !portalHost) return;
+
+        const measure = () => {
+            if (!document.body.contains(contextAnchor)) return;
+            const panel = contextRef.current?.getBoundingClientRect();
+            if (!panel) return;
+
+            let position = draggedInfoPosition;
+            if (!position) {
+                const anchor = getInfoBounds(contextAnchor);
+                const gap = 24 * (panel.width / (normalSize ? 348 : 304));
+                const right = anchor.right + gap;
+                const left = right + panel.width <= window.innerWidth - 8
+                    ? right : anchor.left - panel.width - gap;
+                position = { left, top: anchor.top };
+            }
+
+            const next = clampWindow(position, panel);
+            setContextPosition(current => current?.left === next.left && current.top === next.top
+                ? current : next);
+        };
+
+        measure();
+        if (draggedInfoPosition) return;
+
+        // Recheck after the native panel's opening animation.
+        const settle = window.setTimeout(() => {
+            if (!draggedInfoPosition) measure();
+        }, 300);
+        return () => window.clearTimeout(settle);
+    }, [open, show, menuOpen, contextAnchor, normalSize, portalHost, selectedDistrict]);
     // Measure the mounted windows in screen pixels so UI scaling and the
     // main panel's current drag position are respected on every opening.
     useLayoutEffect(() => {
@@ -437,15 +501,15 @@ function RoadNamesPanel() {
             top: Math.max(margin, Math.min(window.innerHeight - 160 - margin, main.top))
         });
         settingsDrag.current = null;
-    }, [optionsWindow, open, show, menuOpen, normalSize, contextBounds, contextPosition, portalHost]);
+    }, [optionsWindow, open, show, menuOpen, normalSize, contextAnchor, contextPosition, portalHost]);
     useLayoutEffect(() => {
         if (menuOpen && open)
             trigger(group, "close");
 
         if (!open || !show || menuOpen) {
-            setContextBounds(null);
+            setContextAnchor(null);
+            setContextPosition(null);
             setOptionsWindow(null);
-            setConfirmScan(null);
             settingsDrag.current = null;
         }
     }, [open, show, menuOpen]);
@@ -454,22 +518,6 @@ function RoadNamesPanel() {
         trigger(group, "setDistrictsOpen", 1);
         return () => trigger(group, "setDistrictsOpen", 0);
     }, [optionsWindow, open, show, menuOpen]);
-    useEffect(() => {
-        setConfirmScan(null);
-    }, [existingMode, overwriteNames, numberRamps, namingStyle, customMode, exclusionsEnabled,
-        excludedCount, count, selectedDistrict, selectedDistrictStyle, selectedDistrictTheme, districts, optionsWindow]);
-    useEffect(() => {
-        if (!confirmScan) return;
-        const timeout = window.setTimeout(() => setConfirmScan(null), 5000);
-        const cancel = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setConfirmScan(null);
-        };
-        window.addEventListener("keydown", cancel);
-        return () => {
-            window.clearTimeout(timeout);
-            window.removeEventListener("keydown", cancel);
-        };
-    }, [confirmScan]);
     useEffect(() => {
         const move = (event: MouseEvent) => {
             const drag = settingsDrag.current;
@@ -496,7 +544,6 @@ function RoadNamesPanel() {
 
     const closePanel = () => {
         setOptionsWindow(null);
-        setConfirmScan(null);
         trigger(group, "close");
     };
     const panelContent = (
@@ -512,7 +559,6 @@ function RoadNamesPanel() {
                             aria-label={t("SettingsTitle")} aria-expanded={optionsWindow !== null}
                             onClick={() => {
                                 setOptionsWindow(value => value === "settings" ? null : "settings");
-                                setConfirmScan(null);
                             }}>
                             <svg viewBox="0 0 24 24" className={styles.gearIcon}
                                 fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -549,23 +595,24 @@ function RoadNamesPanel() {
                 </> : !selectedDistrict && <div className={styles.hint}>{t("SelectRoadOrDistrict")}</div>}
                 {message && <div className={styles.message}>{translate(message) ?? message}</div>}
                 <div className={`${styles.scanSection} ${styles.scanActions}`}>
-                    {scanButton("city", t(renameMode ? "RenameAll" : "CheckExisting"),
-                        () => trigger(group, "scanExisting"))}
-                    {selectedDistrict && scanButton("selected-district", t("OnlyDistrict"),
-                        () => trigger(group, "scanDistrict", selectedDistrict),
-                        selectedDistrictName ? `${t("OnlyDistrict")} · ${selectedDistrictName}` : t("OnlyDistrict"))}
+                    <ScanButton action="city" label={t(renameMode ? "RenameAll" : "CheckExisting")}
+                        hint={scanHint} disabled={!canScanCity} run={() => trigger(group, "scanExisting")} />
+                    {selectedDistrict && <ScanButton action="selected-district" label={t("OnlyDistrict")}
+                        hint={scanHint} run={() => trigger(group, "scanDistrict", selectedDistrict)}
+                        description={selectedDistrictName ? `${t("OnlyDistrict")} · ${selectedDistrictName}` : t("OnlyDistrict")} />}
                 </div>
             </div>
     );
 
-    return <>
+    return <ScanConfirmation scope={confirmationScope}>
         <div ref={setPortalHost} className={styles.gamePortalLayer} />
-        {contextBounds ? portalHost && createPortal(
+        {contextAnchor ? portalHost && createPortal(
             <div ref={contextRef} className={`${styles.settingsFloating} ${styles.panel} ${styles.contextFloating} ${sizeClass}`}
                 style={{
-                    left: contextPosition.left,
-                    top: contextPosition.top,
-                    maxHeight: Math.max(0, window.innerHeight - contextPosition.top - 8)
+                    visibility: contextPosition ? undefined : "hidden",
+                    left: contextPosition?.left ?? 8,
+                    top: contextPosition?.top ?? 8,
+                    maxHeight: Math.max(0, window.innerHeight - (contextPosition?.top ?? 8) - 8)
                 }}
                 onMouseDown={event => event.stopPropagation()}
                 onClick={event => event.stopPropagation()}>
@@ -636,14 +683,16 @@ function RoadNamesPanel() {
                         <div className={styles.districtTheme}>
                             {districtDropdown(district.id, district.name, district.theme, themeItems, "setDistrictTheme")}
                         </div>
-                        <div className={styles.districtAction}>{scanButton(`district-${district.id}`, t(renameMode ? "RenameShort" : "CheckShort"),
-                            () => trigger(group, "scanDistrict", district.id),
-                            `${t(renameMode ? "RenameShort" : "CheckShort")} · ${district.name}`)}</div>
+                        <div className={styles.districtAction}>
+                            <ScanButton action={`district-${district.id}`} label={t(renameMode ? "RenameShort" : "CheckShort")}
+                                hint={scanHint} run={() => trigger(group, "scanDistrict", district.id)}
+                                description={`${t(renameMode ? "RenameShort" : "CheckShort")} · ${district.name}`} />
+                        </div>
                     </div>
                 )) : <div className={styles.hint}>{t("NoDistricts")}</div>}
                 {districts.length > 0 && <div className={styles.scanSection}>
-                    {scanButton("all-districts", t(renameMode ? "RenameAllDistricts" : "CheckAllDistricts"),
-                        () => trigger(group, "scanAllDistricts"))}
+                    <ScanButton action="all-districts" label={t(renameMode ? "RenameAllDistricts" : "CheckAllDistricts")}
+                        hint={scanHint} run={() => trigger(group, "scanAllDistricts")} />
                 </div>}
             </div> : <div className={styles.settingsContent}>
                 <button type="button" className={`${styles.button} ${styles.fullButton} ${styles.districtsButton}`}
@@ -675,8 +724,7 @@ function RoadNamesPanel() {
                                 className={`${styles.modeChoice} ${existingMode === index ? styles.modeSelected : ""}`}
                                 onClick={() => {
                                     trigger(group, "setExistingMode", index);
-                                    setConfirmScan(null);
-                                }}>
+                                                        }}>
                                 {name}
                             </button>)}
                     </div>
@@ -705,7 +753,7 @@ function RoadNamesPanel() {
                 </div>
             </div>}
         </div>, portalHost)}</SettingsErrorBoundary>}
-    </>;
+    </ScanConfirmation>;
 }
 
 const extendSelectedInfoActions = (sections: Record<string, ComponentType<ActionsSection>>) => {

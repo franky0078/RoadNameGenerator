@@ -21,6 +21,9 @@ namespace RoadNameGenerator.Systems
         private string m_Token = string.Empty;
         private long m_Revision;
         private bool m_Open;
+        private Entity m_InfoWindowDistrict;
+        private bool m_OpenedFromDistrictAction;
+        private (NamingStyle Style, CustomNameMode CustomMode) m_DistrictGeneralSource;
         private NamingStyle m_Style;
         private CustomNameMode m_CustomMode;
         private (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) m_RoadSource;
@@ -41,6 +44,8 @@ namespace RoadNameGenerator.Systems
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "showButton",
                 () => Mod.Settings?.ShowRoadSuggestionsButton ?? true));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "open", () => m_Open));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "canScanCity",
+                () => CanScanCity(m_SelectedDistrict)));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "normalUiSize",
                 () => Mod.Settings?.UseNormalUiSize ?? false));
             AddBinding(new TriggerBinding<int>(Group, "setNormalUiSize", value =>
@@ -143,15 +148,29 @@ namespace RoadNameGenerator.Systems
             }));
             AddBinding(new TriggerBinding(Group, "scanExisting", () =>
             {
-                if (Mod.Settings == null) return;
+                Entity district = m_NamingSystem.ResolveDistrict(m_SelectedInfo.selectedEntity);
+                if (!CanScanCity(district))
+                    return;
+
                 Mod.RequestExistingRoadScan();
+                m_DistrictGeneralSource = GetGeneralSource();
                 m_Message = "RoadNameGenerator.UI.ScanQueued";
             }));
         }
 
+        private static (NamingStyle, CustomNameMode) GetGeneralSource() =>
+            (Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American,
+                Mod.Settings?.CustomNames ?? CustomNameMode.Disabled);
+
+        private bool CanScanCity(Entity district) => m_Open && Mod.Settings != null &&
+            (m_InfoWindowDistrict == Entity.Null || m_InfoWindowDistrict == district) &&
+            (district == Entity.Null ||
+                (district == m_SelectedDistrict && GetGeneralSource() != m_DistrictGeneralSource));
+
         private void SetNamingStyle(int value)
         {
-            if (Mod.Settings == null || !Enum.IsDefined(typeof(NamingStyle), value))
+            if (Mod.Settings == null || !Enum.IsDefined(typeof(NamingStyle), value) ||
+                GetGeneralSource() == ((NamingStyle)value, CustomNameMode.Disabled))
                 return;
             Mod.Settings.SelectedNamingStyle = (NamingStyle)value;
             Mod.Settings.CustomNames = CustomNameMode.Disabled;
@@ -162,7 +181,8 @@ namespace RoadNameGenerator.Systems
         private void SetCustomMode(int value)
         {
             if (Mod.Settings == null ||
-                (value != (int)CustomNameMode.CustomOnly && value != (int)CustomNameMode.Mixed))
+                (value != (int)CustomNameMode.CustomOnly && value != (int)CustomNameMode.Mixed) ||
+                Mod.Settings.CustomNames == (CustomNameMode)value)
                 return;
             // Keep the predefined style for switching back and for mixed mode.
             Mod.Settings.CustomNames = (CustomNameMode)value;
@@ -176,12 +196,26 @@ namespace RoadNameGenerator.Systems
                 return;
 
             Entity selected = m_SelectedInfo.selectedEntity;
-            if (m_NamingSystem.ResolveDistrict(selected) == Entity.Null &&
-                m_NamingSystem.ResolveRoad(selected) == Entity.Null)
+            Entity district = m_NamingSystem.ResolveDistrict(selected);
+            if (district == Entity.Null && m_NamingSystem.ResolveRoad(selected) == Entity.Null)
                 return;
 
-            m_Open = true;
-            Refresh();
+            if (m_Open && m_OpenedFromDistrictAction && district == m_InfoWindowDistrict)
+            {
+                Clear();
+                return;
+            }
+
+            if (!m_Open || district != m_SelectedDistrict)
+                m_DistrictGeneralSource = GetGeneralSource();
+
+            m_InfoWindowDistrict = district;
+            m_OpenedFromDistrictAction = district != Entity.Null;
+            if (!m_Open || district == Entity.Null)
+            {
+                m_Open = true;
+                Refresh();
+            }
         }
 
         private void Toggle()
@@ -190,7 +224,11 @@ namespace RoadNameGenerator.Systems
                 return;
             m_Open = !m_Open;
             if (m_Open)
+            {
+                m_InfoWindowDistrict = m_NamingSystem.ResolveDistrict(m_SelectedInfo.selectedEntity);
+                m_DistrictGeneralSource = GetGeneralSource();
                 Refresh();
+            }
             else
                 Clear();
         }
@@ -198,6 +236,8 @@ namespace RoadNameGenerator.Systems
         private void Clear()
         {
             m_Open = false;
+            m_InfoWindowDistrict = Entity.Null;
+            m_OpenedFromDistrictAction = false;
             m_DistrictsOpen = false;
             m_Road = Entity.Null;
             m_RoadName = string.Empty;
@@ -250,7 +290,14 @@ namespace RoadNameGenerator.Systems
             Entity selectedRoad = Entity.Null;
             if (Mod.Settings?.ShowRoadSuggestionsButton ?? true)
             {
+                Entity previousDistrict = m_SelectedDistrict;
                 UpdateDistricts();
+                if (m_SelectedDistrict != previousDistrict)
+                    m_DistrictGeneralSource = GetGeneralSource();
+
+                if (m_InfoWindowDistrict != Entity.Null && m_InfoWindowDistrict != m_SelectedDistrict)
+                    Clear();
+
                 if (m_SelectedDistrict == Entity.Null)
                     selectedRoad = m_NamingSystem.ResolveRoad(m_SelectedInfo.selectedEntity);
                 m_HasInfoSelection = m_SelectedDistrict != Entity.Null || selectedRoad != Entity.Null;

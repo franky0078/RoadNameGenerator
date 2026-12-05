@@ -125,15 +125,19 @@ namespace RoadNameGenerator.Systems
             return GetDistrictNameSource(Entity.Null);
         }
 
-        private (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) GetDistrictNameSource(Entity district)
+        private (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) GetDistrictNameSource(Entity district) =>
+            GetDistrictNameSource(district, Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American,
+                Mod.Settings?.CustomNames ?? CustomNameMode.Disabled);
+
+        private (NamingStyle Style, CustomNameMode CustomMode, NamingTheme Theme) GetDistrictNameSource(
+            Entity district, NamingStyle generalStyle, CustomNameMode generalMode)
         {
             int style = GetDistrictStyle(district);
             NamingTheme theme = GetDistrictTheme(district);
             if (style >= 0)
                 return ((NamingStyle)style, CustomNameMode.Disabled, theme);
 
-            return (Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American,
-                Mod.Settings?.CustomNames ?? CustomNameMode.Disabled, theme);
+            return (generalStyle, generalMode, theme);
         }
 
         private Entity FindRoadDistrict(Entity road)

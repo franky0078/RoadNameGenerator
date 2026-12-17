@@ -120,8 +120,9 @@ namespace RoadNameGenerator
             RoadNameExclusionList.Reload();
             updateSystem.UpdateAt<RoadSuggestionsUISystem>(SystemUpdatePhase.UIUpdate);
 
+            // UIUpdate also runs while paused; SetCustomName is not allowed in Modification phases.
             updateSystem.UpdateAt<RoadNamingSystem>(
-                SystemUpdatePhase.GameSimulation
+                SystemUpdatePhase.UIUpdate
             );
 
             Log.Info(

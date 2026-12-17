@@ -1,8 +1,8 @@
 .launcher {
-    width: 33rem;
-    height: 33rem;
+    width: 40rem;
+    height: 40rem;
     margin: 0 4rem;
-    padding: 5rem;
+    padding: 6rem;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -16,6 +16,8 @@
     cursor: pointer;
     &:hover { background-color: rgba(95, 201, 235, 0.95); }
 }
+// Same size as the other toolbar buttons in both UI sizes.
+.launcher .icon { width: 28rem; height: 28rem; }
 .icon { width: 23rem; height: 23rem; }
 .panel, .settingsFloating {
     background-color: rgba(53, 65, 66, .65);
@@ -319,7 +321,6 @@
     border-color: rgba(105,211,240,.72);
 }
 
-.launcher.normal { width: 40rem; height: 40rem; }
 .panel.normal { width: 348rem; }
 .settingsFloating.normal { width: 340rem; }
 .districtsFloating.normal { width: 525rem; }

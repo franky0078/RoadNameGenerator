@@ -93,11 +93,11 @@ function RoadSignIcon({ className }: { className: string }) {
     </svg>;
 }
 
-function getInfoBounds(footer: HTMLElement): DOMRect {
+function getInfoBounds(footer: HTMLElement): DOMRect | undefined {
     const row = footer.getBoundingClientRect();
     const scale = Math.max(1, row.height / 40);
     // Use the outer panel bounds, including any padding around the action bar.
-    let bounds = row;
+    let bounds: DOMRect | undefined;
     for (let parent = footer.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
         const rect = parent.getBoundingClientRect();
         if (rect.height > row.height + 70 * scale &&
@@ -398,7 +398,7 @@ function RoadNamesPanel() {
     const existingMode = useValue(existingMode$);
     const overwriteNames = useValue(overwriteNames$);
     const [optionsWindow, setOptionsWindow] = useState<"settings" | "districts" | null>(null);
-    const [contextAnchor, setContextAnchor] = useState<HTMLElement | null>(null);
+    const [contextAnchor, setContextAnchor] = useState<{ footer: HTMLElement; initial?: DOMRect } | null>(null);
     const [contextPosition, setContextPosition] = useState<WindowPosition | null>(null);
     const contextRef = useRef<HTMLDivElement>(null);
     const moveContext = useCallback((position: WindowPosition) => {
@@ -445,25 +445,47 @@ function RoadNamesPanel() {
     const scanHint = `${t("ConfirmScan")} ${scanModes[existingMode] ?? ""}`;
 
     useEffect(() => {
-        openBesideInfo = setContextAnchor;
+        openBesideInfo = footer => setContextAnchor({ footer, initial: getInfoBounds(footer) });
         return () => { openBesideInfo = undefined; };
     }, []);
     useLayoutEffect(() => {
         if (!open || !show || menuOpen || !contextAnchor || !portalHost) return;
 
+        let frame = 0;
+        let previous: WindowPosition | undefined;
+        const deadline = Date.now() + 500;
         const measure = () => {
-            if (!document.body.contains(contextAnchor)) return;
             const panel = contextRef.current?.getBoundingClientRect();
             if (!panel) return;
 
+            const waiting = Date.now() < deadline;
             let position = draggedInfoPosition;
+            if (waiting && (panel.width <= 0 || panel.height <= 0)) {
+                frame = window.requestAnimationFrame(measure);
+                return;
+            }
+
             if (!position) {
-                const anchor = getInfoBounds(contextAnchor);
+                const { footer, initial } = contextAnchor;
+                const bounds = document.body.contains(footer) ? getInfoBounds(footer) ?? initial : initial;
+                if (!bounds && waiting) {
+                    frame = window.requestAnimationFrame(measure);
+                    return;
+                }
+                const anchor = bounds ?? footer.getBoundingClientRect();
                 const gap = 24 * (panel.width / (normalSize ? 348 : 304));
                 const right = anchor.right + gap;
                 const left = right + panel.width <= window.innerWidth - 8
                     ? right : anchor.left - panel.width - gap;
                 position = { left, top: anchor.top };
+
+                // Keep the panel hidden until the native window stops moving.
+                if (waiting && (anchor.width <= 0 || anchor.height <= 0 || !previous ||
+                    Math.abs(previous.left - left) > 0.5 || Math.abs(previous.top - anchor.top) > 0.5)) {
+                    previous = position;
+                    frame = window.requestAnimationFrame(measure);
+                    return;
+                }
             }
 
             const next = clampWindow(position, panel);
@@ -472,13 +494,7 @@ function RoadNamesPanel() {
         };
 
         measure();
-        if (draggedInfoPosition) return;
-
-        // Recheck after the native panel's opening animation.
-        const settle = window.setTimeout(() => {
-            if (!draggedInfoPosition) measure();
-        }, 300);
-        return () => window.clearTimeout(settle);
+        return () => { if (frame) window.cancelAnimationFrame(frame); };
     }, [open, show, menuOpen, contextAnchor, normalSize, portalHost, selectedDistrict]);
     // Measure the mounted windows in screen pixels so UI scaling and the
     // main panel's current drag position are respected on every opening.
@@ -609,7 +625,8 @@ function RoadNamesPanel() {
         {contextAnchor ? portalHost && createPortal(
             <div ref={contextRef} className={`${styles.settingsFloating} ${styles.panel} ${styles.contextFloating} ${sizeClass}`}
                 style={{
-                    visibility: contextPosition ? undefined : "hidden",
+                    opacity: contextPosition ? undefined : 0,
+                    pointerEvents: contextPosition ? undefined : "none",
                     left: contextPosition?.left ?? 8,
                     top: contextPosition?.top ?? 8,
                     maxHeight: Math.max(0, window.innerHeight - (contextPosition?.top ?? 8) - 8)

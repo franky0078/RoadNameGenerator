@@ -5,10 +5,12 @@
 // it under the terms of the GNU General Public License version 3
 // or, at your option, any later version.
 
+using Colossal.Serialization.Entities;
 using Game;
 using Game.Common;
 using Game.Net;
 using Game.Prefabs;
+using Game.SceneFlow;
 using Game.Tools;
 using Game.UI;
 using RoadNameGenerator.Naming;
@@ -609,8 +611,28 @@ namespace RoadNameGenerator.Systems
             Mod.LogDetailed("RoadNamingSystem was created.");
         }
 
+        protected override void OnGamePreload(Purpose purpose, GameMode mode)
+        {
+            base.OnGamePreload(purpose, mode);
+
+            // Register the loaded road network first, so it is not renamed as new roads.
+            m_InitialRoadsLoaded = false;
+            m_UpdateCounter = 0;
+            m_ExistingRoadScan = null;
+            m_KnownRoads.Clear();
+            m_PendingRampNames.Clear();
+            m_TrackedRampNames.Clear();
+            m_LastRampLinkLog.Clear();
+            m_AmbiguousRampsLogged.Clear();
+        }
+
         protected override void OnUpdate()
         {
+            // UIUpdate also runs in the main menu and editor.
+            if (GameManager.instance == null ||
+                GameManager.instance.gameMode != GameMode.Game)
+                return;
+
             try
             {
                 if (UpdateExistingRoadScan())
@@ -998,7 +1020,7 @@ namespace RoadNameGenerator.Systems
                 m_RequestedDistricts = null;
             }
 
-            // GameSimulation may update multiple times before a frame is rendered.
+            // At most one batch per rendered frame.
             if (m_LastExistingRoadScanFrame == frame)
                 return true;
 

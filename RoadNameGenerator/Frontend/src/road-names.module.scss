@@ -7,14 +7,17 @@
     justify-content: center;
     align-items: center;
     color: #fff;
-    background-color: rgba(76, 188, 226, 0.95);
+    background-color: #4acdf0;
     border: 0;
     border-radius: 7rem;
     flex-shrink: 0;
     box-sizing: border-box;
     align-self: flex-start;
     cursor: pointer;
-    &:hover { background-color: rgba(95, 201, 235, 0.95); }
+
+    &:hover {
+        background-color: #71def8;
+    }
 }
 // Same size as the other toolbar buttons in both UI sizes.
 .launcher .icon { width: 28rem; height: 28rem; }

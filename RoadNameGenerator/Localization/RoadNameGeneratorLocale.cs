@@ -818,18 +818,18 @@ namespace RoadNameGenerator.Localization
             string[] themeKeys = { "DistrictCountry", "DistrictTheme", "ThemeStandard", "ThemeHarbor", "ThemeIndustry" };
             string[] themeText = language switch
             {
-                "de" => new[] { "Land", "Namensstil", "Standard", "Hafen", "Industrie" },
-                "fr" => new[] { "Pays", "Thème des noms", "Standard", "Port", "Industrie" },
-                "es" => new[] { "País", "Tema de los nombres", "Estándar", "Puerto", "Industria" },
-                "it" => new[] { "Paese", "Tema dei nomi", "Standard", "Porto", "Industria" },
-                "pl" => new[] { "Kraj", "Motyw nazw", "Standardowy", "Port", "Przemysł" },
-                "ja" => new[] { "国", "名前のテーマ", "標準", "港湾", "工業" },
-                "ko" => new[] { "국가", "이름 테마", "기본", "항만", "산업" },
-                "ru" => new[] { "Страна", "Тематика названий", "Обычная", "Порт", "Промышленность" },
-                "pt-BR" => new[] { "País", "Tema dos nomes", "Padrão", "Porto", "Indústria" },
-                "zh-HANS" => new[] { "国家", "命名主题", "标准", "港口", "工业" },
-                "zh-HANT" => new[] { "國家", "命名主題", "標準", "港口", "工業" },
-                _ => new[] { "Country", "Name theme", "Standard", "Harbor", "Industry" }
+                "de" => new[] { "Land / Namensstil", "Namensthema", "Standard", "Hafen", "Industrie" },
+                "fr" => new[] { "Pays / Style de noms", "Thème des noms", "Standard", "Port", "Industrie" },
+                "es" => new[] { "País / Estilo de nombres", "Tema de los nombres", "Estándar", "Puerto", "Industria" },
+                "it" => new[] { "Paese / Stile dei nomi", "Tema dei nomi", "Standard", "Porto", "Industria" },
+                "pl" => new[] { "Kraj / Styl nazw", "Motyw nazw", "Standardowy", "Port", "Przemysł" },
+                "ja" => new[] { "国 / 命名スタイル", "名前のテーマ", "標準", "港湾", "工業" },
+                "ko" => new[] { "국가 / 이름 스타일", "이름 테마", "기본", "항만", "산업" },
+                "ru" => new[] { "Страна / Стиль названий", "Тематика названий", "Обычная", "Порт", "Промышленность" },
+                "pt-BR" => new[] { "País / Estilo de nomes", "Tema dos nomes", "Padrão", "Porto", "Indústria" },
+                "zh-HANS" => new[] { "国家 / 命名风格", "命名主题", "标准", "港口", "工业" },
+                "zh-HANT" => new[] { "國家 / 命名風格", "命名主題", "標準", "港口", "工業" },
+                _ => new[] { "Country / Naming style", "Name theme", "Standard", "Harbor", "Industry" }
             };
             for (int i = 0; i < themeKeys.Length; i++)
                 entries["RoadNameGenerator.UI." + themeKeys[i]] = themeText[i];
@@ -852,6 +852,27 @@ namespace RoadNameGenerator.Localization
             };
             for (int i = 0; i < actionKeys.Length; i++)
                 entries["RoadNameGenerator.UI." + actionKeys[i]] = actionText[i];
+
+            string[] undoText = language switch
+            {
+                "de" => new[] { "Fortlaufende Nummerierung", "Straßennamen rückgängig", "Letzte Namensänderung dieser Sitzung rückgängig machen. Später geänderte oder gelöschte Straßen werden übersprungen." },
+                "fr" => new[] { "Numérotation séquentielle", "Annuler les noms de rues", "Annule le dernier changement de noms de cette session. Les rues modifiées ou supprimées depuis sont ignorées." },
+                "es" => new[] { "Numeración consecutiva", "Deshacer nombres de calles", "Deshace el último cambio de nombres de esta sesión. Se omiten las calles modificadas o eliminadas después." },
+                "it" => new[] { "Numerazione progressiva", "Annulla nomi delle strade", "Annulla l’ultima modifica dei nomi della sessione. Le strade modificate o eliminate dopo vengono ignorate." },
+                "pl" => new[] { "Numeracja kolejna", "Cofnij nazwy ulic", "Cofa ostatnią zmianę nazw w tej sesji. Później zmienione i usunięte ulice są pomijane." },
+                "ja" => new[] { "連番の道路名", "道路名を元に戻す", "今回のセッションで最後に行った名前変更を元に戻します。その後変更または削除された道路は対象外です。" },
+                "ko" => new[] { "연속 번호 도로명", "도로 이름 실행 취소", "이번 세션의 마지막 이름 변경을 되돌립니다. 이후 변경되거나 삭제된 도로는 건너뜁니다." },
+                "ru" => new[] { "Последовательная нумерация", "Отменить названия улиц", "Отменяет последнее переименование в этой сессии. Изменённые или удалённые позже дороги пропускаются." },
+                "pt-BR" => new[] { "Numeração sequencial", "Desfazer nomes de ruas", "Desfaz a última alteração de nomes desta sessão. Ruas alteradas ou removidas depois são ignoradas." },
+                "zh-HANS" => new[] { "连续编号", "撤销道路命名", "撤销本次会话的上一次道路名称更改。之后已修改或删除的道路将被跳过。" },
+                "zh-HANT" => new[] { "連續編號", "復原道路命名", "復原本次工作階段的上一次道路名稱變更。之後已修改或刪除的道路將被略過。" },
+                _ => new[] { "Sequential numbering", "Undo road names", "Undo the last renaming operation in this session. Roads changed or deleted afterwards are skipped." },
+            };
+            entries[setting.GetEnumValueLocaleID(NamingStyle.Sequential)] = undoText[0];
+            entries[setting.GetOptionLabelLocaleID(nameof(Setting.UndoRoadNames))] = undoText[1];
+            entries[setting.GetOptionDescLocaleID(nameof(Setting.UndoRoadNames))] = undoText[2];
+            entries["RoadNameGenerator.UI.UndoNames"] = undoText[1];
+            entries["RoadNameGenerator.UI.UndoNamesHint"] = undoText[2];
 
             return entries;
         }

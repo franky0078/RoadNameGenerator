@@ -79,7 +79,7 @@ namespace RoadNameGenerator
                 NamingStyle.Russian, NamingStyle.Spanish,
                 NamingStyle.Swedish, NamingStyle.Swiss,
                 NamingStyle.SwissFrench, NamingStyle.SwissItalian,
-                NamingStyle.SwissRomansh
+                NamingStyle.SwissRomansh, NamingStyle.Sequential
             };
             DropdownItem<int>[] items = new DropdownItem<int>[styles.Length];
             for (int i = 0; i < styles.Length; i++)
@@ -128,6 +128,10 @@ namespace RoadNameGenerator
                 Mod.RequestExistingRoadScan();
             }
         }
+
+        [SettingsUIButton]
+        [SettingsUISection(kMainSection, kExistingRoadsGroup)]
+        public bool UndoRoadNames { set => Mod.RequestRoadNameUndo(); }
 
         [SettingsUISection(kMainSection, kCustomNamesGroup)]
         public CustomNameMode CustomNames { get; set; }

@@ -30,6 +30,16 @@ namespace RoadNameGenerator
         }
 
         private static bool s_ExistingRoadScanRequested;
+        private static bool s_UndoRequested;
+
+        public static void RequestRoadNameUndo() => s_UndoRequested = true;
+
+        internal static bool ConsumeRoadNameUndo()
+        {
+            bool requested = s_UndoRequested;
+            s_UndoRequested = false;
+            return requested;
+        }
 
         public void OnLoad(UpdateSystem updateSystem)
         {
@@ -159,6 +169,7 @@ namespace RoadNameGenerator
 
             Settings?.UnregisterInOptionsUI();
             Settings = null;
+            s_UndoRequested = false;
 
             s_ExistingRoadScanRequested = false;
         }

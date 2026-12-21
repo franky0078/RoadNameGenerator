@@ -31,6 +31,7 @@ namespace RoadNameGenerator.Naming
         PortugueseBrazil = 19,
         Japanese = 20,
         Greek = 21,
-        Russian = 22
+        Russian = 22,
+        Sequential = 23
     }
 }

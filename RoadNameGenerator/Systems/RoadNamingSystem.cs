@@ -27,33 +27,11 @@ namespace RoadNameGenerator.Systems
     {
         private EntityQuery m_AggregateQuery;
         private NameSystem m_NameSystem;
-        private readonly AmericanRoadNameGenerator m_AmericanNameGenerator = new();
-        private readonly BritishRoadNameGenerator m_BritishNameGenerator = new();
-        private readonly GermanRoadNameGenerator m_GermanNameGenerator = new();
-        private readonly ItalianRoadNameGenerator m_ItalianNameGenerator = new();
-        private readonly FrenchRoadNameGenerator m_FrenchNameGenerator = new();
-        private readonly SwedishRoadNameGenerator m_SwedishNameGenerator = new();
-        private readonly SpanishRoadNameGenerator m_SpanishNameGenerator = new();
-        private readonly CanadianRoadNameGenerator m_CanadianNameGenerator = new();
-        private readonly AustralianRoadNameGenerator m_AustralianNameGenerator = new();
-        private readonly PolishRoadNameGenerator m_PolishNameGenerator = new();
-        private readonly PortugueseRoadNameGenerator m_PortugueseNameGenerator = new();
-        private readonly BrazilianRoadNameGenerator m_BrazilianNameGenerator = new();
-        private readonly DutchRoadNameGenerator m_DutchNameGenerator = new();
-        private readonly SwissRegionalRoadNameGenerator m_SwissNameGenerator =
-            new(NamingStyle.Swiss);
-        private readonly SwissRegionalRoadNameGenerator m_SwissFrenchNameGenerator =
-            new(NamingStyle.SwissFrench);
-        private readonly SwissRegionalRoadNameGenerator m_SwissItalianNameGenerator =
-            new(NamingStyle.SwissItalian);
-        private readonly SwissRegionalRoadNameGenerator m_SwissRomanshNameGenerator =
-            new(NamingStyle.SwissRomansh);
-        private readonly NorwegianRoadNameGenerator m_NorwegianNameGenerator = new();
-        private readonly DanishRoadNameGenerator m_DanishNameGenerator = new();
-        private readonly MexicanRoadNameGenerator m_MexicanNameGenerator = new();
-        private readonly JapaneseRoadNameGenerator m_JapaneseNameGenerator = new();
-        private readonly GreekRoadNameGenerator m_GreekNameGenerator = new();
-        private readonly RussianRoadNameGenerator m_RussianNameGenerator = new();
+        private readonly Dictionary<NamingStyle, IRoadNameGenerator> m_BaseGenerators = new();
+        private int m_LastAggregateOrderVersion;
+        private uint m_LastDiscoveryVersion;
+        private float m_NextFullRoadAudit;
+        private const float RoadAuditInterval = 10f;
 
         private PrefabSystem m_PrefabSystem;
         private readonly HashSet<Entity> m_KnownRoads = new();
@@ -620,6 +598,16 @@ namespace RoadNameGenerator.Systems
             m_UpdateCounter = 0;
             m_ExistingRoadScan = null;
             m_KnownRoads.Clear();
+            m_UsedRoadNames.Clear();
+            m_BaseGenerators.Clear();
+            ResetUndoHistory();
+            m_LastAggregateOrderVersion = 0;
+            m_LastDiscoveryVersion = 0;
+            m_RequestedDistricts = null;
+            m_AllDistrictsRequested = false;
+            m_NextFullRoadAudit = 0;
+            Mod.ConsumeRoadNameUndo();
+            Mod.ConsumeExistingRoadScanRequest();
             m_PendingRampNames.Clear();
             m_TrackedRampNames.Clear();
             m_LastRampLinkLog.Clear();
@@ -635,6 +623,9 @@ namespace RoadNameGenerator.Systems
 
             try
             {
+                if (UpdateRoadNameUndo())
+                    return;
+
                 if (UpdateExistingRoadScan())
                     return;
 
@@ -648,7 +639,9 @@ namespace RoadNameGenerator.Systems
             }
             catch (Exception exception)
             {
+                if (m_ExistingRoadScan != null) CommitUndo(m_ExistingRoadScan.Undo);
                 m_ExistingRoadScan = null;
+                m_NextFullRoadAudit = 0;
                 Mod.Log.Error($"Error in RoadNamingSystem: {exception}");
             }
         }
@@ -660,78 +653,13 @@ namespace RoadNameGenerator.Systems
             if (generators.TryGetValue(source, out IRoadNameGenerator cached))
                 return cached;
 
-            IRoadNameGenerator generator = source.Style switch
+            if (!m_BaseGenerators.TryGetValue(source.Style, out IRoadNameGenerator generator))
             {
-                NamingStyle.British =>
-                    m_BritishNameGenerator,
+                generator = CreatePreviewGenerator(source.Style, m_UsedRoadNames);
+                m_BaseGenerators.Add(source.Style, generator);
+            }
 
-                NamingStyle.German =>
-                    m_GermanNameGenerator,
-
-                NamingStyle.Italian =>
-                    m_ItalianNameGenerator,
-
-                NamingStyle.French =>
-                    m_FrenchNameGenerator,
-
-                NamingStyle.Swedish =>
-                    m_SwedishNameGenerator,
-
-                NamingStyle.Spanish =>
-                    m_SpanishNameGenerator,
-
-                NamingStyle.Canadian =>
-                    m_CanadianNameGenerator,
-
-                NamingStyle.Australian =>
-                    m_AustralianNameGenerator,
-
-                NamingStyle.Polish =>
-                    m_PolishNameGenerator,
-
-                NamingStyle.PortugueseBrazil =>
-                    m_BrazilianNameGenerator,
-                NamingStyle.PortuguesePortugal =>
-                    m_PortugueseNameGenerator,
-
-                NamingStyle.Dutch =>
-                    m_DutchNameGenerator,
-
-                NamingStyle.Swiss =>
-                    m_SwissNameGenerator,
-
-                NamingStyle.SwissFrench =>
-                    m_SwissFrenchNameGenerator,
-
-                NamingStyle.SwissItalian =>
-                    m_SwissItalianNameGenerator,
-
-                NamingStyle.SwissRomansh =>
-                    m_SwissRomanshNameGenerator,
-
-                NamingStyle.Norwegian =>
-                    m_NorwegianNameGenerator,
-
-                NamingStyle.Danish =>
-                    m_DanishNameGenerator,
-
-                NamingStyle.Mexican =>
-                    m_MexicanNameGenerator,
-
-                NamingStyle.Japanese =>
-                    m_JapaneseNameGenerator,
-
-                NamingStyle.Greek =>
-                    m_GreekNameGenerator,
-
-                NamingStyle.Russian =>
-                    m_RussianNameGenerator,
-
-                _ =>
-                    m_AmericanNameGenerator
-            };
-
-            if (source.Theme != NamingTheme.Standard)
+            if (source.Theme != NamingTheme.Standard && source.Style != NamingStyle.Sequential)
                 generator = new ThemedRoadNameGenerator(generator, source.Style, source.Theme, m_UsedRoadNames);
 
             var configured = new CustomRoadNameGenerator(generator,
@@ -740,108 +668,87 @@ namespace RoadNameGenerator.Systems
             return configured;
         }
 
-        private void RegisterExistingNameInAllGenerators(string name)
+        private void RegisterExistingName(string name)
         {
-            if (!string.IsNullOrWhiteSpace(name))
-                m_UsedRoadNames.Add(name.Trim());
-            m_AmericanNameGenerator.RegisterExistingName(name);
-            m_BritishNameGenerator.RegisterExistingName(name);
-            m_GermanNameGenerator.RegisterExistingName(name);
-            m_ItalianNameGenerator.RegisterExistingName(name);
-            m_FrenchNameGenerator.RegisterExistingName(name);
-            m_SwedishNameGenerator.RegisterExistingName(name);
-            m_SpanishNameGenerator.RegisterExistingName(name);
-            m_CanadianNameGenerator.RegisterExistingName(name);
-            m_AustralianNameGenerator.RegisterExistingName(name);
-            m_PolishNameGenerator.RegisterExistingName(name);
-            m_PortugueseNameGenerator.RegisterExistingName(name);
-            m_BrazilianNameGenerator.RegisterExistingName(name);
-            m_DutchNameGenerator.RegisterExistingName(name);
-            m_SwissNameGenerator.RegisterExistingName(name);
-            m_SwissFrenchNameGenerator.RegisterExistingName(name);
-            m_SwissItalianNameGenerator.RegisterExistingName(name);
-            m_SwissRomanshNameGenerator.RegisterExistingName(name);
-            m_NorwegianNameGenerator.RegisterExistingName(name);
-            m_DanishNameGenerator.RegisterExistingName(name);
-            m_MexicanNameGenerator.RegisterExistingName(name);
-            m_JapaneseNameGenerator.RegisterExistingName(name);
-            m_GreekNameGenerator.RegisterExistingName(name);
-            m_RussianNameGenerator.RegisterExistingName(name);
+            if (!string.IsNullOrWhiteSpace(name) && m_UsedRoadNames.Add(name.Trim()) &&
+                m_BaseGenerators.TryGetValue(NamingStyle.Sequential, out IRoadNameGenerator sequential))
+                sequential.RegisterExistingName(name);
         }
+
+        private void ReconcileRoadName(Entity road)
+        {
+            string name = m_NameSystem.GetRenderedLabelName(road);
+            if (EntityManager.HasComponent<AutomaticallyAssignedRoadName>(road))
+                IsAutomaticallyAssignedName(road, name);
+            RegisterExistingName(name);
+        }
+
+        private readonly HashSet<Entity> m_CurrentRoads = new();
+        private readonly List<Entity> m_UnknownRoads = new();
 
         private void CheckForNewRoads()
         {
-            NativeArray<Entity> aggregateEntities =
-                m_AggregateQuery.ToEntityArray(Allocator.Temp);
+            int orderVersion = unchecked((int)m_AggregateQuery.GetCombinedComponentOrderVersion());
+            float now = UnityEngine.Time.unscaledTime;
+            bool audit = now >= m_NextFullRoadAudit;
+            if (m_InitialRoadsLoaded && orderVersion == m_LastAggregateOrderVersion && !audit)
+                return;
 
             try
             {
                 if (!m_InitialRoadsLoaded)
                 {
-                    LoadExistingRoads(aggregateEntities);
+                    using var initialRoads = m_AggregateQuery.ToEntityArray(Allocator.Temp);
+                    LoadExistingRoads(initialRoads);
                     return;
                 }
 
-                List<Entity> currentRoads = new();
-                List<Entity> unknownRoads = new();
+                m_CurrentRoads.Clear();
+                m_UnknownRoads.Clear();
+                var currentRoads = m_CurrentRoads;
+                var unknownRoads = m_UnknownRoads;
 
-                foreach (Entity aggregateEntity in aggregateEntities)
+                if (audit)
                 {
-                    if (!IsRoadAggregate(aggregateEntity))
+                    using var roads = m_AggregateQuery.ToEntityArray(Allocator.Temp);
+                    foreach (Entity road in roads)
                     {
-                        continue;
+                        if (!IsRoadAggregate(road)) continue;
+                        currentRoads.Add(road);
+                        if (!m_KnownRoads.Contains(road)) unknownRoads.Add(road);
+                        ReconcileRoadName(road);
+                    }
+                    RemoveDeletedRoads(currentRoads);
+                }
+                else
+                {
+                    // Only inspect structurally changed chunks between full safety audits.
+                    using var chunks = m_AggregateQuery.ToArchetypeChunkArray(Allocator.Temp);
+                    var entityHandle = GetEntityTypeHandle();
+                    var elementHandle = GetBufferTypeHandle<AggregateElement>(true);
+                    foreach (ArchetypeChunk chunk in chunks)
+                    {
+                        if (!chunk.DidOrderChange(m_LastDiscoveryVersion) &&
+                            !chunk.DidChange(ref elementHandle, m_LastDiscoveryVersion)) continue;
+                        foreach (Entity road in chunk.GetNativeArray(entityHandle))
+                        {
+                            if (!m_KnownRoads.Contains(road) && IsRoadAggregate(road))
+                                unknownRoads.Add(road);
+                        }
                     }
 
-                    currentRoads.Add(aggregateEntity);
-                    if (EntityManager.HasComponent<AutomaticallyAssignedRoadName>(aggregateEntity))
-                        IsAutomaticallyAssignedName(aggregateEntity,
-                            m_NameSystem.GetRenderedLabelName(aggregateEntity));
-                    if (Mod.Settings?.CustomNames != CustomNameMode.Disabled)
+                    // External manual name edits must be visible before any new names are assigned.
+                    if (unknownRoads.Count != 0)
                     {
-                        string registeredName = m_NameSystem.GetRenderedLabelName(aggregateEntity);
-                        if (!string.IsNullOrWhiteSpace(registeredName) &&
-                            !m_UsedRoadNames.Contains(registeredName.Trim()))
-                            RegisterExistingNameInAllGenerators(registeredName);
-                    }
-
-                    if (!m_KnownRoads.Contains(aggregateEntity))
-                    {
-                        unknownRoads.Add(aggregateEntity);
+                        using var roads = m_AggregateQuery.ToEntityArray(Allocator.Temp);
+                        foreach (Entity road in roads)
+                            if (IsRoadAggregate(road)) ReconcileRoadName(road);
                     }
                 }
 
-                bool possibleReload =
-                    currentRoads.Count > 0 &&
-                    unknownRoads.Count >=
-                        currentRoads.Count * 0.5f;
+                if (unknownRoads.Count == 0) return;
 
-                if (possibleReload)
-                {
-                    m_KnownRoads.Clear();
-
-                    foreach (Entity roadEntity in currentRoads)
-                    {
-                        m_KnownRoads.Add(roadEntity);
-
-                        string existingName =
-                            m_NameSystem.GetRenderedLabelName(
-                                roadEntity
-                            );
-
-                        RegisterExistingNameInAllGenerators(
-                            existingName
-                        );
-                    }
-
-                    Mod.LogDetailed(
-                        $"The internal road registry was reloaded. " +
-                        $"{currentRoads.Count} roads were registered again, " +
-                        $"no roads were renamed."
-                    );
-
-                    return;
-                }
-
+                bool detailedLogging = Mod.Settings?.EnableDetailedLogging ?? false;
                 bool automaticallyRename =
                     Mod.Settings?.AutomaticallyRenameNewRoads
                     ?? true;
@@ -851,8 +758,24 @@ namespace RoadNameGenerator.Systems
                 var generators = new Dictionary<(NamingStyle, CustomNameMode, NamingTheme), IRoadNameGenerator>();
 
                 // Main motorways must receive their names before their ramps.
-                unknownRoads.Sort((a, b) =>
-                    IsHighwayRampCandidate(a).CompareTo(IsHighwayRampCandidate(b)));
+                if (unknownRoads.Count > 1 && ((Mod.Settings?.SelectedNamingStyle == NamingStyle.Sequential) || HasSequentialDistrict()))
+                {
+                    Entity[] ordered = unknownRoads.ToArray();
+                    SortRoadsForNumbering(ordered);
+                    unknownRoads.Clear();
+                    unknownRoads.AddRange(ordered);
+                }
+                // Stable partition keeps the spatial order within each road group.
+                var rampRoads = new List<Entity>();
+                foreach (Entity road in unknownRoads)
+                    if (IsHighwayRampCandidate(road)) rampRoads.Add(road);
+                if (rampRoads.Count != 0)
+                {
+                    var rampSet = new HashSet<Entity>(rampRoads);
+                    unknownRoads.RemoveAll(rampSet.Contains);
+                    unknownRoads.AddRange(rampRoads);
+                }
+
 
                 foreach (Entity aggregateEntity in unknownRoads)
                 {
@@ -865,7 +788,7 @@ namespace RoadNameGenerator.Systems
 
                     if (!automaticallyRename)
                     {
-                        RegisterExistingNameInAllGenerators(
+                        RegisterExistingName(
                             currentName
                         );
 
@@ -874,7 +797,7 @@ namespace RoadNameGenerator.Systems
                     }
                     if (EntityManager.HasComponent<CustomName>(aggregateEntity))
                     {
-                        RegisterExistingNameInAllGenerators(currentName);
+                        RegisterExistingName(currentName);
                         Mod.LogDetailed(
                             $"Newly detected road {aggregateEntity.Index} already has a custom name; " +
                             $"preserved: \"{currentName}\"."
@@ -882,8 +805,7 @@ namespace RoadNameGenerator.Systems
                         continue;
                     }
 
-                    string prefabName =
-                        GetRoadPrefabName(aggregateEntity);
+                    string prefabName = detailedLogging ? GetRoadPrefabName(aggregateEntity) : string.Empty;
 
                     RoadCategory category =
                         DetectRoadCategory(aggregateEntity);
@@ -897,7 +819,7 @@ namespace RoadNameGenerator.Systems
                         {
                             // The motorway may be connected later; retry.
                             m_PendingRampNames.Add(aggregateEntity);
-                            RegisterExistingNameInAllGenerators(currentName);
+                            RegisterExistingName(currentName);
                             continue;
                         }
                     }
@@ -908,7 +830,7 @@ namespace RoadNameGenerator.Systems
 
                     if (string.IsNullOrWhiteSpace(newName))
                     {
-                        RegisterExistingNameInAllGenerators(currentName);
+                        RegisterExistingName(currentName);
                         Mod.LogDetailed("No allowed road name available; the current name was preserved.");
                         continue;
                     }
@@ -926,13 +848,13 @@ namespace RoadNameGenerator.Systems
                         m_PendingRampNames.Remove(aggregateEntity);
                     }
 
-                    RegisterExistingNameInAllGenerators(
+                    RegisterExistingName(
                         newName
                     );
 
                     renamedRoadCount++;
 
-                    Mod.LogDetailed(
+                    if (detailedLogging) Mod.LogDetailed(
                         $"New road renamed: " +
                         $"Entity {aggregateEntity.Index}, " +
                         $"Prefab: \"{prefabName}\", " +
@@ -961,11 +883,12 @@ namespace RoadNameGenerator.Systems
                     );
                 }
 
-                RemoveDeletedRoads(aggregateEntities);
             }
             finally
             {
-                aggregateEntities.Dispose();
+                m_LastDiscoveryVersion = EntityManager.GlobalSystemVersion;
+                m_LastAggregateOrderVersion = unchecked((int)m_AggregateQuery.GetCombinedComponentOrderVersion());
+                if (audit) m_NextFullRoadAudit = now + RoadAuditInterval;
             }
         }
 
@@ -985,6 +908,7 @@ namespace RoadNameGenerator.Systems
             public int Checked;
             public int Renamed;
             public int Preserved;
+            public readonly List<RoadNameUndoEntry> Undo = new();
             public readonly List<(Entity Road, Entity District)> Ramps = new();
             public readonly Dictionary<(NamingStyle, CustomNameMode, NamingTheme), IRoadNameGenerator> Generators = new();
         }
@@ -1004,6 +928,8 @@ namespace RoadNameGenerator.Systems
                     return false;
 
                 using NativeArray<Entity> roads = m_AggregateQuery.ToEntityArray(Allocator.Temp);
+                foreach (Entity road in roads)
+                    if (IsRoadAggregate(road)) RegisterExistingName(m_NameSystem.GetRenderedLabelName(road));
                 m_ExistingRoadScan = new ExistingRoadScan
                 {
                     Roads = roads.ToArray(),
@@ -1016,6 +942,8 @@ namespace RoadNameGenerator.Systems
                     Style = Mod.Settings?.SelectedNamingStyle ?? NamingStyle.American,
                     CustomMode = Mod.Settings?.CustomNames ?? CustomNameMode.Disabled
                 };
+                if (m_ExistingRoadScan.Style == NamingStyle.Sequential || HasSequentialDistrict())
+                    SortRoadsForNumbering(m_ExistingRoadScan.Roads);
                 m_AllDistrictsRequested = false;
                 m_RequestedDistricts = null;
             }
@@ -1061,6 +989,7 @@ namespace RoadNameGenerator.Systems
                     Mod.LogDetailed($"Existing road scan completed. Checked: {scan.Checked}, " +
                         $"renamed: {scan.Renamed}, preserved: {scan.Preserved}, mode: {scan.Mode}, " +
                         $"overwrite individually named roads: {scan.OverwriteNames}.");
+                    CommitUndo(scan.Undo);
                     m_ExistingRoadScan = null;
                     break;
                 }
@@ -1099,19 +1028,21 @@ namespace RoadNameGenerator.Systems
 
             if (string.IsNullOrWhiteSpace(newName))
             {
-                RegisterExistingNameInAllGenerators(currentName);
+                RegisterExistingName(currentName);
                 Mod.LogDetailed("No allowed road name available; the current name was preserved.");
                 return;
             }
 
+            var undo = CaptureUndo(road, currentName, newName);
             m_NameSystem.SetCustomName(road, newName);
+            scan.Undo.Add(undo);
             RememberAutomaticallyAssignedName(road, newName, isRamp ? null : source.Style);
             if (isRamp)
             {
                 m_TrackedRampNames.Add(road);
                 m_PendingRampNames.Remove(road);
             }
-            RegisterExistingNameInAllGenerators(newName);
+            RegisterExistingName(newName);
             scan.Renamed++;
 
             if (Mod.Settings?.EnableDetailedLogging ?? false)
@@ -1359,7 +1290,7 @@ namespace RoadNameGenerator.Systems
                     string existingName =
                         m_NameSystem.GetRenderedLabelName(aggregateEntity);
 
-                    RegisterExistingNameInAllGenerators(existingName);
+                    RegisterExistingName(existingName);
 
                     if (IsHighwayRampCandidate(aggregateEntity) &&
                         IsAutomaticallyAssignedName(aggregateEntity, existingName))
@@ -1390,18 +1321,8 @@ namespace RoadNameGenerator.Systems
             );
         }
 
-        private void RemoveDeletedRoads(NativeArray<Entity> aggregateEntities)
+        private void RemoveDeletedRoads(HashSet<Entity> existingRoads)
         {
-            HashSet<Entity> existingRoads = new();
-
-            foreach (Entity aggregateEntity in aggregateEntities)
-            {
-                if (IsRoadAggregate(aggregateEntity))
-                {
-                    existingRoads.Add(aggregateEntity);
-                }
-            }
-
             m_KnownRoads.RemoveWhere(
                 roadEntity => !existingRoads.Contains(roadEntity)
             );
@@ -1434,6 +1355,9 @@ namespace RoadNameGenerator.Systems
         protected override void OnDestroy()
         {
             m_KnownRoads.Clear();
+            m_UsedRoadNames.Clear();
+            m_BaseGenerators.Clear();
+            ResetUndoHistory();
             m_PendingRampNames.Clear();
             m_TrackedRampNames.Clear();
             m_LastRampLinkLog.Clear();

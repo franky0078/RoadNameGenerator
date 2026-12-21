@@ -78,10 +78,8 @@ namespace RoadNameGenerator.Systems
             }
 
             // fallback when every numbered ramp suggestion is blocked.
-            IRoadNameGenerator generator = CreatePreviewGenerator(style);
-            foreach (string name in usedNames)
-                generator.RegisterExistingName(name);
-            if (!isRamp && theme != NamingTheme.Standard)
+            IRoadNameGenerator generator = CreatePreviewGenerator(style, usedNames);
+            if (!isRamp && theme != NamingTheme.Standard && style != NamingStyle.Sequential)
                 generator = new ThemedRoadNameGenerator(generator, style, theme, usedNames);
 
             generator = new CustomRoadNameGenerator(generator, customMode,
@@ -111,40 +109,49 @@ namespace RoadNameGenerator.Systems
             if (!sharedRampName && GetCurrentRoadNames().Contains(name.Trim()))
                 return false;
 
+            if (m_ExistingRoadScan != null || m_UndoWork != null) return false;
+            var undo = CaptureUndo(road, GetRoadName(road), name);
             m_NameSystem.SetCustomName(road, name);
+            CommitUndo(new List<RoadNameUndoEntry> { undo });
             ForgetAutomaticallyAssignedName(road);
-            RegisterExistingNameInAllGenerators(name);
+            RegisterExistingName(name);
             m_KnownRoads.Add(road);
             Mod.LogDetailed($"Selected road {road.Index} renamed to \"{name}\".");
             return true;
         }
 
-        private static IRoadNameGenerator CreatePreviewGenerator(NamingStyle style) => style switch
+        private static IRoadNameGenerator CreatePreviewGenerator(NamingStyle style, HashSet<string> registry)
         {
-            NamingStyle.British => new BritishRoadNameGenerator(),
-            NamingStyle.German => new GermanRoadNameGenerator(),
-            NamingStyle.Italian => new ItalianRoadNameGenerator(),
-            NamingStyle.French => new FrenchRoadNameGenerator(),
-            NamingStyle.Swedish => new SwedishRoadNameGenerator(),
-            NamingStyle.Spanish => new SpanishRoadNameGenerator(),
-            NamingStyle.Canadian => new CanadianRoadNameGenerator(),
-            NamingStyle.Australian => new AustralianRoadNameGenerator(),
-            NamingStyle.Polish => new PolishRoadNameGenerator(),
-            NamingStyle.PortugueseBrazil => new BrazilianRoadNameGenerator(),
-            NamingStyle.PortuguesePortugal => new PortugueseRoadNameGenerator(),
-            NamingStyle.Dutch => new DutchRoadNameGenerator(),
-            NamingStyle.Swiss => new SwissRegionalRoadNameGenerator(NamingStyle.Swiss),
-            NamingStyle.SwissFrench => new SwissRegionalRoadNameGenerator(NamingStyle.SwissFrench),
-            NamingStyle.SwissItalian => new SwissRegionalRoadNameGenerator(NamingStyle.SwissItalian),
-            NamingStyle.SwissRomansh => new SwissRegionalRoadNameGenerator(NamingStyle.SwissRomansh),
-            NamingStyle.Norwegian => new NorwegianRoadNameGenerator(),
-            NamingStyle.Danish => new DanishRoadNameGenerator(),
-            NamingStyle.Mexican => new MexicanRoadNameGenerator(),
-            NamingStyle.Japanese => new JapaneseRoadNameGenerator(),
-            NamingStyle.Greek => new GreekRoadNameGenerator(),
-            NamingStyle.Russian => new RussianRoadNameGenerator(),
-            _ => new AmericanRoadNameGenerator()
-        };
+            IRoadNameGenerator generator = style switch
+            {
+                NamingStyle.British => new BritishRoadNameGenerator(),
+                NamingStyle.German => new GermanRoadNameGenerator(),
+                NamingStyle.Italian => new ItalianRoadNameGenerator(),
+                NamingStyle.French => new FrenchRoadNameGenerator(),
+                NamingStyle.Swedish => new SwedishRoadNameGenerator(),
+                NamingStyle.Spanish => new SpanishRoadNameGenerator(),
+                NamingStyle.Canadian => new CanadianRoadNameGenerator(),
+                NamingStyle.Australian => new AustralianRoadNameGenerator(),
+                NamingStyle.Polish => new PolishRoadNameGenerator(),
+                NamingStyle.PortugueseBrazil => new BrazilianRoadNameGenerator(),
+                NamingStyle.PortuguesePortugal => new PortugueseRoadNameGenerator(),
+                NamingStyle.Dutch => new DutchRoadNameGenerator(),
+                NamingStyle.Swiss => new SwissRegionalRoadNameGenerator(NamingStyle.Swiss),
+                NamingStyle.SwissFrench => new SwissRegionalRoadNameGenerator(NamingStyle.SwissFrench),
+                NamingStyle.SwissItalian => new SwissRegionalRoadNameGenerator(NamingStyle.SwissItalian),
+                NamingStyle.SwissRomansh => new SwissRegionalRoadNameGenerator(NamingStyle.SwissRomansh),
+                NamingStyle.Norwegian => new NorwegianRoadNameGenerator(),
+                NamingStyle.Danish => new DanishRoadNameGenerator(),
+                NamingStyle.Mexican => new MexicanRoadNameGenerator(),
+                NamingStyle.Japanese => new JapaneseRoadNameGenerator(),
+                NamingStyle.Greek => new GreekRoadNameGenerator(),
+                NamingStyle.Russian => new RussianRoadNameGenerator(),
+                NamingStyle.Sequential => new SequentialRoadNameGenerator(),
+                _ => new AmericanRoadNameGenerator()
+            };
+            if (generator is ISharedNameRegistry shared) shared.UseNameRegistry(registry);
+            return generator;
+        }
     }
 }
 

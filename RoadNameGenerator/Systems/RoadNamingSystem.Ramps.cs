@@ -569,7 +569,7 @@ namespace RoadNameGenerator.Systems
                 {
                     m_NameSystem.SetCustomName(road, newName);
                     RememberAutomaticallyAssignedName(road, newName);
-                    RegisterExistingNameInAllGenerators(newName);
+                    RegisterExistingName(newName);
                     Mod.LogDetailed($"Deferred ramp named: Entity {road.Index}, " +
                         $"Old name: \"{previous}\", new name: \"{newName}\".");
                 }

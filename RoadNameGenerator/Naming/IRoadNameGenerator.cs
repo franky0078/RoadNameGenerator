@@ -6,6 +6,11 @@ using System.Threading.Tasks;
 
 namespace RoadNameGenerator.Naming
 {
+    public interface ISharedNameRegistry
+    {
+        void UseNameRegistry(HashSet<string> names);
+    }
+
     public interface IRoadNameGenerator
     {
         string Generate(RoadCategory category);

@@ -8,11 +8,13 @@ using System.Collections.Generic;
 namespace RoadNameGenerator.Naming
 {
     // Shared uniqueness and portfolio checks for regional name sets.
-    public abstract class RegionalRoadNameGenerator : IRoadNameGenerator
+    public abstract class RegionalRoadNameGenerator : IRoadNameGenerator, ISharedNameRegistry
     {
         private readonly Random m_Random = new();
-        private readonly HashSet<string> m_UsedNames =
+        private HashSet<string> m_UsedNames =
             new(StringComparer.OrdinalIgnoreCase);
+
+        public void UseNameRegistry(HashSet<string> names) => m_UsedNames = names ?? throw new ArgumentNullException(nameof(names));
         private readonly string[][] m_Names;
         private readonly HashSet<string>[] m_NameSets;
         private readonly string[] m_NamedHighways;

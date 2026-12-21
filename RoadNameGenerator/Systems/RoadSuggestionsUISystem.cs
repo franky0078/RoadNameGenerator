@@ -41,6 +41,12 @@ namespace RoadNameGenerator.Systems
             m_NamingSystem = World.GetOrCreateSystemManaged<RoadNamingSystem>();
             m_SelectedInfo = World.GetOrCreateSystemManaged<SelectedInfoUISystem>();
             CreateDistrictBindings();
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "canUndo", () => m_NamingSystem.CanUndoRoadNames));
+            AddBinding(new TriggerBinding(Group, "undoNames", () =>
+            {
+                if (m_Open && m_NamingSystem.CanUndoRoadNames)
+                    Mod.RequestRoadNameUndo();
+            }));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "showButton",
                 () => Mod.Settings?.ShowRoadSuggestionsButton ?? true));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "open", () => m_Open));

@@ -8,7 +8,7 @@ using System.Collections.Generic;
 namespace RoadNameGenerator.Naming
 {
     // Reuses the existing Swiss portfolio, selecting names by language.
-    public sealed class SwissRegionalRoadNameGenerator : IRoadNameGenerator
+    public sealed class SwissRegionalRoadNameGenerator : IRoadNameGenerator, ISharedNameRegistry
     {
         private static readonly string[][] s_Source =
         {
@@ -19,7 +19,9 @@ namespace RoadNameGenerator.Naming
 
         private readonly NamingStyle m_Style;
         private readonly Random m_Random = new();
-        private readonly HashSet<string> m_Used = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> m_Used = new(StringComparer.OrdinalIgnoreCase);
+
+        public void UseNameRegistry(HashSet<string> names) => m_Used = names ?? throw new ArgumentNullException(nameof(names));
         private readonly string[][] m_Names = new string[6][];
         private readonly HashSet<string>[] m_Portfolio = new HashSet<string>[6];
 

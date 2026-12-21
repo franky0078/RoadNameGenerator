@@ -11,11 +11,13 @@ using System.Collections.Generic;
 namespace RoadNameGenerator.Naming
 {
     public sealed class SwedishRoadNameGenerator
-        : IRoadNameGenerator
+        : IRoadNameGenerator, ISharedNameRegistry
     {
         private readonly Random m_Random = new();
-        private readonly HashSet<string> m_UsedNames =
+        private HashSet<string> m_UsedNames =
             new(StringComparer.OrdinalIgnoreCase);
+
+        public void UseNameRegistry(HashSet<string> names) => m_UsedNames = names ?? throw new ArgumentNullException(nameof(names));
 
         private static readonly int[] s_EuropeanRouteNumbers =
         {

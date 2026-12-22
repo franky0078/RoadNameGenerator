@@ -7,7 +7,6 @@
     justify-content: center;
     align-items: center;
     color: #fff;
-    background-color: #4acdf0;
     border: 0;
     border-radius: 7rem;
     flex-shrink: 0;
@@ -15,8 +14,9 @@
     align-self: flex-start;
     cursor: pointer;
 
-    &:hover {
-        background-color: #71def8;
+    &:not([data-franky-native-launcher]) {
+        background-color: #4acdf0;
+        &:hover { background-color: #71def8; }
     }
 }
 // Same size as the other toolbar buttons in both UI sizes.
@@ -30,7 +30,7 @@
     border-radius: 12rem;
     color: #fff;
 }
-.panel { width: 336rem; max-width: calc(100vw - 16px); }
+.panel { width: 304rem; max-width: calc(100vw - 16px); }
 .settingsFallback {
     position: fixed;
     left: 25vw;
@@ -201,7 +201,7 @@
 .styleRow { display: flex; align-items: center; justify-content: space-between; gap: 6rem; margin-bottom: 5rem; }
 .styleRow > span { flex: 1; min-width: 0; margin-bottom: 0; }
 .styleToggle {
-    width: 50%; min-width: 0; flex-shrink: 0; height: 27rem; padding: 4rem 6rem;
+    width: 48%; min-width: 0; flex-shrink: 0; height: 27rem; padding: 4rem 6rem;
     display: flex; align-items: center; justify-content: space-between;
     border: 1rem solid rgba(255, 255, 255, 0.25); border-radius: 4rem;
     background-color: rgba(16, 29, 35, 0.85); color: #fff;
@@ -269,7 +269,7 @@
 
 .gearIcon { width: 17rem; height: 17rem; }
 .districtStyleRow { padding-right: 33rem; }
-.districtStyleRow .styleToggle { width: calc(50% + 16.5rem); }
+.districtStyleRow .styleToggle { width: 54.3%; }
 .districtsButton { margin-bottom: 9rem; }
 .settingsFloating.districtsFloating { width: 460rem; }
 .districtsContent { max-height: 360rem; }
@@ -324,7 +324,7 @@
     border-color: rgba(105,211,240,.72);
 }
 
-.panel.normal { width: 384rem; }
+.panel.normal { width: 348rem; }
 .settingsFloating.normal { width: 340rem; }
 .districtsFloating.normal { width: 525rem; }
 
@@ -340,7 +340,7 @@
     .gearIcon { width: 20rem; height: 20rem; }
     .styleRow { margin-bottom: 7rem; }
     .districtStyleRow { padding-right: 38rem; }
-    .districtStyleRow .styleToggle { width: calc(50% + 19rem); }
+    .districtStyleRow .styleToggle { width: 54.3%; }
     .styleToggle { height: 32rem; padding: 6rem 8rem; font-size: 14rem; }
     .districtRow .styleToggle { height: auto; min-height: 32rem; }
     .styleIndicator { width: 16rem; height: 16rem; margin-left: 8rem; }
@@ -393,9 +393,9 @@
     &:hover { background: rgba(76,188,226,.25); color: #fff; }
 }
 .infoActionIcon { width: 23rem; height: 23rem; }
-.settingsFloating.contextFloating { width: 336rem; z-index: 1; }
+.settingsFloating.contextFloating { width: 304rem; z-index: 1; }
 .contextFloating .content { min-height: 0; flex: 1 1 auto; }
-.contextFloating.normal { width: 384rem; }
+.contextFloating.normal { width: 348rem; }
 
 
 .gamePortalLayer {

@@ -12,7 +12,6 @@ const showButton$ = bindValue<boolean>(group, "showButton", true);
 const normalUiSize$ = bindValue<boolean>(group, "normalUiSize", false);
 const open$ = bindValue<boolean>(group, "open", false);
 const hasInfoSelection$ = bindValue<boolean>(group, "hasInfoSelection", false);
-const canUndo$ = bindValue<boolean>(group, "canUndo", false);
 const canScanCity$ = bindValue<boolean>(group, "canScanCity", false);
 const hasRoad$ = bindValue<boolean>(group, "hasRoad", false);
 const roadName$ = bindValue<string>(group, "roadName", "");
@@ -51,7 +50,6 @@ const namingStyles = [
     { value: 12, key: "Spanish" }, { value: 13, key: "Swedish" },
     { value: 15, key: "Swiss" }, { value: 14, key: "SwissFrench" },
     { value: 16, key: "SwissItalian" }, { value: 17, key: "SwissRomansh" },
-    { value: 23, key: "Sequential" },
 ];
 const suggestion0$ = bindValue<string>(group, "suggestion0", "");
 const suggestion1$ = bindValue<string>(group, "suggestion1", "");
@@ -68,14 +66,15 @@ function useGameMenuOpen() {
     return useValue(game.activeGameScreen$) >= game.GameScreen.pauseMenu;
 }
 
-function Launcher() {
+function Launcher({ nativeLauncherClass }: { nativeLauncherClass: string }) {
     const menuOpen = useGameMenuOpen();
     const show = useValue(showButton$);
     const normalSize = useValue(normalUiSize$);
     const t = useText();
     if (!show || menuOpen) return null;
     return <Tooltip tooltip={t("Toggle")}>
-        <button className={normalSize ? `${styles.launcher} ${styles.normal}` : styles.launcher}
+        <button className={`${styles.launcher} ${normalSize ? styles.normal : ""} ${nativeLauncherClass}`}
+            data-franky-native-launcher={nativeLauncherClass || undefined}
             aria-label={t("Toggle")} onClick={() => trigger(group, "toggle")}>
             <RoadSignIcon className={styles.icon} />
         </button>
@@ -380,7 +379,6 @@ function RoadNamesPanel() {
     const sizeClass = normalSize ? styles.normal : "";
     const hasRoad = useValue(hasRoad$);
     const canScanCity = useValue(canScanCity$);
-    const canUndo = useValue(canUndo$);
     const roadName = useValue(roadName$);
     const selectedDistrict = useValue(selectedDistrict$);
     const selectedDistrictName = useValue(selectedDistrictName$);
@@ -444,7 +442,7 @@ function RoadNamesPanel() {
     const renameMode = existingMode === 2;
     const confirmationScope = useMemo(() => ({}), [existingMode, overwriteNames, numberRamps,
         namingStyle, customMode, exclusionsEnabled, excludedCount, count, selectedDistrict,
-        selectedDistrictStyle, selectedDistrictTheme, districts, optionsWindow, canScanCity, canUndo]);
+        selectedDistrictStyle, selectedDistrictTheme, districts, optionsWindow, canScanCity]);
     const scanHint = `${t("ConfirmScan")} ${scanModes[existingMode] ?? ""}`;
 
     useEffect(() => {
@@ -476,7 +474,7 @@ function RoadNamesPanel() {
                     return;
                 }
                 const anchor = bounds ?? footer.getBoundingClientRect();
-                const gap = 24 * (panel.width / (normalSize ? 384 : 336));
+                const gap = 24 * (panel.width / (normalSize ? 348 : 304));
                 const right = anchor.right + gap;
                 const left = right + panel.width <= window.innerWidth - 8
                     ? right : anchor.left - panel.width - gap;
@@ -509,7 +507,7 @@ function RoadNamesPanel() {
         const main = panel.getBoundingClientRect();
         const width = settings.getBoundingClientRect().width;
         const margin = 8;
-        const gap = 20 * (main.width / (normalSize ? 384 : 336));
+        const gap = 20 * (main.width / (normalSize ? 348 : 304));
         const right = main.right + gap;
         const left = right + width <= window.innerWidth - margin
             ? right : main.left - gap - width;
@@ -619,8 +617,6 @@ function RoadNamesPanel() {
                     {selectedDistrict && <ScanButton action="selected-district" label={t("OnlyDistrict")}
                         hint={scanHint} run={() => trigger(group, "scanDistrict", selectedDistrict)}
                         description={selectedDistrictName ? `${t("OnlyDistrict")} · ${selectedDistrictName}` : t("OnlyDistrict")} />}
-                    {canUndo && <ScanButton action="undo" label={t("UndoNames")}
-                        hint={t("UndoNamesHint")} run={() => trigger(group, "undoNames")} />}
                 </div>
             </div>
     );
@@ -793,7 +789,13 @@ const register: ModRegistrar = registry => {
         "selectedInfoSectionComponents",
         extendSelectedInfoActions as unknown as ModuleRegistryExtend
     );
-    registry.append("GameTopRight", Launcher);
+    let nativeLauncherClass = "";
+    try {
+        const path = "game-ui/common/input/button/floating-icon-button.module.scss";
+        const classes = registry.registry?.get(path)?.classes ?? registry.get(path, "classes");
+        nativeLauncherClass = typeof classes?.button === "string" ? classes.button.trim() : "";
+    } catch { }
+    registry.append("GameTopRight", () => <Launcher nativeLauncherClass={nativeLauncherClass} />);
     registry.append("Game", RoadNamesPanel);
 };
 export default register;

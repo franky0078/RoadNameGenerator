@@ -74,7 +74,7 @@ The mod is developed and maintained by me.</LongDescription>
 	<ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-roadname-generator.1940848/" />
 
 	<!-- Versionsnummer der Mod -->
-	<ModVersion Value="2.7.8" />
+	<ModVersion Value="2.7.9" />
 
 	<!-- Empfohlene Spielversion -->
 	<GameVersion Value="1.7.*" />
@@ -88,10 +88,8 @@ The mod is developed and maintained by me.</LongDescription>
 	<!-- Änderungen dieser Version -->
 	<ChangeLog>Latest changes:
 	
-- added an undo feature to restore previous road names after renaming
-- added sequential road numbering as an alternative to country-specific naming styles
-- introduced centralized road name management to improve naming consistency and duplicate prevention
-- performance improvements for newly created roads .</ChangeLog>
+
+- added compatibility for "Redesigned Top Buttons" mod.</ChangeLog>
 
 	<ExternalLink Type="github" Url="https://github.com/franky0078/RoadNameGenerator" />
 
